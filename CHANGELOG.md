@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.5](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.4...v1.5.5) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** update dependency ioredis to v6.1.1 ([#308](https://github.com/jrjohn/arcana-cloud-nodejs/issues/308)) ([5aeb848](https://github.com/jrjohn/arcana-cloud-nodejs/commit/5aeb848f1ee0a53c3c0f1e107d5efa974cb3b907))
+* **deps:** update dependency vite to v8.4.1 ([#309](https://github.com/jrjohn/arcana-cloud-nodejs/issues/309)) ([95582cb](https://github.com/jrjohn/arcana-cloud-nodejs/commit/95582cbbc379b533bf25218e87a605023a6f30af))
+
 ## [1.5.4](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.3...v1.5.4) (2026-11-28)
 
 
