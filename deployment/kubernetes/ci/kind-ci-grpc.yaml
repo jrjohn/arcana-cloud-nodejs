@@ -9,19 +9,6 @@ metadata:
     environment: ci
 
 ---
-# Secret — sensitive values (avoids SonarQube kubernetes:S2068 hotspot)
-apiVersion: v1
-kind: Secret
-metadata:
-  name: arcana-ci-secrets
-  namespace: arcana-ci-kind-node-grpc
-type: Opaque
-stringData:
-  DB_PASSWORD: "ci_arcana"
-  JWT_SECRET: "ci-secret-key-minimum-32-characters-for-testing"
-  MYSQL_ROOT_PASSWORD: "ci_root"
-
----
 # ConfigMap — non-sensitive config
 apiVersion: v1
 kind: ConfigMap
@@ -66,11 +53,30 @@ spec:
       labels:
         app: mysql
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: mysql
           image: mysql:8.0
           ports:
             - containerPort: 3306
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+            - name: run
+              mountPath: /var/run/mysqld
+            - name: tmp
+              mountPath: /tmp
           env:
             - name: MYSQL_DATABASE
               valueFrom:
@@ -94,10 +100,17 @@ spec:
                   key: MYSQL_ROOT_PASSWORD
           readinessProbe:
             exec:
-              command: ["mysqladmin", "ping", "-h", "localhost", "-u", "arcana", "-pci_arcana"]
+              command: ["sh", "-c", "MYSQL_PWD=\"$MYSQL_PASSWORD\" mysqladmin ping -h 127.0.0.1 -u arcana"]
             initialDelaySeconds: 20
             periodSeconds: 10
             failureThreshold: 12
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 
 ---
 # Redis Service
@@ -130,11 +143,29 @@ spec:
       labels:
         app: redis
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: redis
           image: redis:7-alpine
           ports:
             - containerPort: 6379
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
 
 ---
 # Repository Layer Service — HTTP health on 3002, gRPC on 9093
@@ -171,10 +202,25 @@ spec:
       labels:
         app: arcana-node-repository
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
         - name: db-migrate
           image: arcana-cloud-node:ci
           imagePullPolicy: Never
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           # k8s has no declarative depends_on; retry prisma in a single init pass
           # until mysql accepts connections (mirrors compose's mysql service_healthy
           # gate). Doing it in one invocation avoids pod-level CrashLoopBackOff, whose
@@ -204,6 +250,14 @@ spec:
         - name: repository
           image: arcana-cloud-node:ci
           imagePullPolicy: Never
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           ports:
             - name: http
               containerPort: 3002
@@ -257,6 +311,9 @@ spec:
               port: 3002
             initialDelaySeconds: 40
             periodSeconds: 15
+      volumes:
+        - name: tmp
+          emptyDir: {}
 
 ---
 # Service Layer Service — HTTP health on 3001, gRPC on 9092
@@ -293,10 +350,25 @@ spec:
       labels:
         app: arcana-node-service
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: service
           image: arcana-cloud-node:ci
           imagePullPolicy: Never
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           ports:
             - name: http
               containerPort: 3001
@@ -352,6 +424,9 @@ spec:
               port: 3001
             initialDelaySeconds: 40
             periodSeconds: 15
+      volumes:
+        - name: tmp
+          emptyDir: {}
 
 ---
 # Controller Layer Service — NodePort 30093
@@ -387,10 +462,25 @@ spec:
       labels:
         app: arcana-node-controller
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: controller
           image: arcana-cloud-node:ci
           imagePullPolicy: Never
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           ports:
             - name: http
               containerPort: 3000
@@ -443,3 +533,6 @@ spec:
               port: 3000
             initialDelaySeconds: 40
             periodSeconds: 15
+      volumes:
+        - name: tmp
+          emptyDir: {}

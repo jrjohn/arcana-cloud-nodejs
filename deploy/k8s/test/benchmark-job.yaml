@@ -17,14 +17,28 @@ spec:
         component: benchmark
         protocol: http
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       restartPolicy: Never
       containers:
       - name: benchmark
         image: arcana-cloud-nodejs-benchmark-http:latest
         imagePullPolicy: Never
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
         envFrom:
         - configMapRef:
             name: test-config-http
+        - secretRef:
+            name: test-secrets
         resources:
           requests:
             memory: "512Mi"
@@ -32,6 +46,24 @@ spec:
           limits:
             memory: "1Gi"
             cpu: "2000m"
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: vite-cache
+          mountPath: /app/node_modules/.vite
+        - name: coverage
+          mountPath: /app/coverage
+        - name: reports
+          mountPath: /app/docs/test-reports
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: vite-cache
+        emptyDir: {}
+      - name: coverage
+        emptyDir: {}
+      - name: reports
+        emptyDir: {}
 ---
 apiVersion: batch/v1
 kind: Job
@@ -52,14 +84,28 @@ spec:
         component: benchmark
         protocol: grpc
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       restartPolicy: Never
       containers:
       - name: benchmark
         image: arcana-cloud-nodejs-benchmark-grpc:latest
         imagePullPolicy: Never
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
         envFrom:
         - configMapRef:
             name: test-config-grpc
+        - secretRef:
+            name: test-secrets
         resources:
           requests:
             memory: "512Mi"
@@ -67,3 +113,21 @@ spec:
           limits:
             memory: "1Gi"
             cpu: "2000m"
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: vite-cache
+          mountPath: /app/node_modules/.vite
+        - name: coverage
+          mountPath: /app/coverage
+        - name: reports
+          mountPath: /app/docs/test-reports
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: vite-cache
+        emptyDir: {}
+      - name: coverage
+        emptyDir: {}
+      - name: reports
+        emptyDir: {}

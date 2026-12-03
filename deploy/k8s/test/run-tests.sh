@@ -23,6 +23,10 @@ kubectl wait --for=condition=ready pod -l app=redis -n $NAMESPACE --timeout=60s
 # Apply ConfigMaps
 echo "Applying ConfigMaps..."
 kubectl apply -f k8s/test/configmap.yaml
+# Per-run JWT signing secret (never committed)
+kubectl -n $NAMESPACE create secret generic test-secrets \
+  --from-literal=JWT_SECRET="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" \
+  --dry-run=client -o yaml | kubectl apply -f -
 
 # Delete previous test job if exists
 echo "Cleaning up previous test jobs..."

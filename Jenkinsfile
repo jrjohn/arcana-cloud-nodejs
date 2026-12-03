@@ -102,6 +102,8 @@ pipeline {
             steps {
                 sh '''
                     JENKINS_ID=$(hostname)
+                    # Per-run JWT signing secret (never committed); compose reads it as ${JWT_SECRET}.
+                    export JWT_SECRET=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \\n')
                     NODE_IMAGE=placeholder docker compose -p arcana-ci-node-http \
                         -f deployment/layered/docker-compose-ci-http.yml \
                         down -v --remove-orphans 2>/dev/null || true
@@ -133,6 +135,8 @@ pipeline {
             steps {
                 sh '''
                     JENKINS_ID=$(hostname)
+                    # Per-run JWT signing secret (never committed); compose reads it as ${JWT_SECRET}.
+                    export JWT_SECRET=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \\n')
                     NODE_IMAGE=placeholder docker compose -p arcana-ci-node-grpc \
                         -f deployment/layered/docker-compose-ci-grpc.yml \
                         down -v --remove-orphans 2>/dev/null || true
