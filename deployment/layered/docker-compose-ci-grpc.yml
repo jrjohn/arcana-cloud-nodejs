@@ -51,7 +51,7 @@ services:
       GRPC_PORT: "9093"
       DATABASE_URL: "mysql://arcana:ci_arcana@mysql:3306/arcana_cloud"
       REDIS_URL: "redis://redis:6379"
-      JWT_SECRET: "ci-secret-key-minimum-32-characters-long-for-testing"
+      JWT_SECRET: ${JWT_SECRET}  # generated per run by the Jenkinsfile
       DEPLOYMENT_MODE: layered
       DEPLOYMENT_LAYER: repository
       COMMUNICATION_PROTOCOL: grpc
@@ -76,7 +76,7 @@ services:
       GRPC_PORT: "9092"
       DATABASE_URL: "mysql://arcana:ci_arcana@mysql:3306/arcana_cloud"
       REDIS_URL: "redis://redis:6379"
-      JWT_SECRET: "ci-secret-key-minimum-32-characters-long-for-testing"
+      JWT_SECRET: ${JWT_SECRET}  # generated per run by the Jenkinsfile
       DEPLOYMENT_MODE: layered
       DEPLOYMENT_LAYER: service
       COMMUNICATION_PROTOCOL: grpc
@@ -101,7 +101,7 @@ services:
       PORT: "3000"
       DATABASE_URL: "mysql://arcana:ci_arcana@mysql:3306/arcana_cloud"
       REDIS_URL: "redis://redis:6379"
-      JWT_SECRET: "ci-secret-key-minimum-32-characters-long-for-testing"
+      JWT_SECRET: ${JWT_SECRET}  # generated per run by the Jenkinsfile
       DEPLOYMENT_MODE: layered
       DEPLOYMENT_LAYER: controller
       COMMUNICATION_PROTOCOL: grpc

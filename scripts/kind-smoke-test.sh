@@ -73,6 +73,17 @@ kind load docker-image "${IMAGE_ALIAS}" --name "${CLUSTER_NAME}"
 # ---------------------------------------------------------------------------
 # Apply manifest
 # ---------------------------------------------------------------------------
+# Credentials are generated per run (never committed): the throwaway kind
+# cluster only needs them to be consistent between mysql and the app pods.
+rand_hex() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+echo "[k8s] Creating namespace ${NS} and per-run secret arcana-ci-secrets ..."
+kubectl create namespace "${NS}" --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n "${NS}" create secret generic arcana-ci-secrets \
+  --from-literal=DB_PASSWORD="$(rand_hex)" \
+  --from-literal=JWT_SECRET="$(rand_hex)" \
+  --from-literal=MYSQL_ROOT_PASSWORD="$(rand_hex)" \
+  --dry-run=client -o yaml | kubectl apply -f -
+
 echo "[k8s] Applying manifest ${MANIFEST} ..."
 kubectl apply -f "${MANIFEST}"
 

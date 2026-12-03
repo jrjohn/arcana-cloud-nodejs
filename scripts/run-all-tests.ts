@@ -9,6 +9,7 @@
 import { execSync, spawn } from 'child_process';
 import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { randomBytes } from 'crypto';
 
 const REPORT_DIR = 'docs/test-reports';
 const MODES = ['monolithic', 'layered'] as const;
@@ -112,7 +113,7 @@ async function main() {
         DEPLOYMENT_MODE: mode,
         COMMUNICATION_PROTOCOL: protocol,
         DATABASE_URL: 'mysql://arcana_test:arcana_test_pass@localhost:3307/arcana_test',
-        JWT_SECRET: 'test-secret-key-min-32-characters-for-testing!'
+        JWT_SECRET: process.env.JWT_SECRET || randomBytes(32).toString('hex')
       };
 
       const intResult = runCommand('npm run test:vitest -- --run tests/integration 2>&1', env);

@@ -17,15 +17,29 @@ spec:
         component: test-runner
         protocol: grpc
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       restartPolicy: Never
       containers:
       - name: test-runner
         image: arcana-cloud-nodejs-test:latest
         imagePullPolicy: Never
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
         command: ["npm", "run", "test:vitest", "--", "--run"]
         envFrom:
         - configMapRef:
             name: test-config-grpc
+        - secretRef:
+            name: test-secrets
         resources:
           requests:
             memory: "512Mi"
@@ -33,3 +47,25 @@ spec:
           limits:
             memory: "1Gi"
             cpu: "1000m"
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: vite-cache
+          mountPath: /app/node_modules/.vite
+        - name: vitest-cache
+          mountPath: /app/node_modules/.vitest-cache
+        - name: coverage
+          mountPath: /app/coverage
+        - name: reports
+          mountPath: /app/docs/test-reports
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: vite-cache
+        emptyDir: {}
+      - name: vitest-cache
+        emptyDir: {}
+      - name: coverage
+        emptyDir: {}
+      - name: reports
+        emptyDir: {}

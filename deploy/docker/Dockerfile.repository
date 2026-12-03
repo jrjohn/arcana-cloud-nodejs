@@ -25,4 +25,9 @@ ENV DEPLOYMENT_LAYER=repository
 
 EXPOSE 3002
 
+# Run as an unprivileged user (UID/GID 10001) so the image also satisfies a
+# Kubernetes runAsNonRoot / runAsUser: 10001 securityContext.
+RUN addgroup -g 10001 -S app && adduser -u 10001 -S -G app -h /tmp app
+ENV HOME=/tmp npm_config_cache=/tmp/.npm
+USER 10001:10001
 CMD ["node", "dist/index.js"]
