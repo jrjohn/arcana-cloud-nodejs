@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.6](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.5...v1.5.6) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** update dependency axios to v1.22.0 ([#311](https://github.com/jrjohn/arcana-cloud-nodejs/issues/311)) ([5eee629](https://github.com/jrjohn/arcana-cloud-nodejs/commit/5eee629a4c12491b857221f3626fb5f022587ec4))
+
 ## [1.5.5](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.4...v1.5.5) (2026-12-02)
 
 
