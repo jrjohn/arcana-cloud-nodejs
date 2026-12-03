@@ -13,9 +13,9 @@ COPY tests ./tests/
 # Kubernetes runAsNonRoot / runAsUser: 10001 securityContext.
 RUN addgroup -g 10001 -S app && adduser -u 10001 -S -G app -h /tmp app
 ENV HOME=/tmp npm_config_cache=/tmp/.npm
-# The test run writes coverage/report files under /app and vite's cache under
+# The test run writes coverage/report files under /app and vite/vitest caches under
 # node_modules/.vite; only those paths are made writable for the app user.
-RUN mkdir -p /app/coverage /app/docs/test-reports /app/node_modules/.vite \
+RUN mkdir -p /app/coverage /app/docs/test-reports /app/node_modules/.vite /app/node_modules/.vitest-cache \
  && chown 10001:10001 /app \
- && chown -R 10001:10001 /app/coverage /app/docs /app/node_modules/.vite
+ && chown -R 10001:10001 /app/coverage /app/docs /app/node_modules/.vite /app/node_modules/.vitest-cache
 USER 10001:10001

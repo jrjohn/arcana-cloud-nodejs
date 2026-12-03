@@ -51,6 +51,8 @@ spec:
           mountPath: /tmp
         - name: vite-cache
           mountPath: /app/node_modules/.vite
+        - name: vitest-cache
+          mountPath: /app/node_modules/.vitest-cache
         - name: coverage
           mountPath: /app/coverage
         - name: reports
@@ -59,6 +61,8 @@ spec:
       - name: tmp
         emptyDir: {}
       - name: vite-cache
+        emptyDir: {}
+      - name: vitest-cache
         emptyDir: {}
       - name: coverage
         emptyDir: {}
@@ -118,6 +122,8 @@ spec:
           mountPath: /tmp
         - name: vite-cache
           mountPath: /app/node_modules/.vite
+        - name: vitest-cache
+          mountPath: /app/node_modules/.vitest-cache
         - name: coverage
           mountPath: /app/coverage
         - name: reports
@@ -126,6 +132,8 @@ spec:
       - name: tmp
         emptyDir: {}
       - name: vite-cache
+        emptyDir: {}
+      - name: vitest-cache
         emptyDir: {}
       - name: coverage
         emptyDir: {}
