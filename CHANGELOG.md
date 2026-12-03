@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.7](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.6...v1.5.7) (2026-12-03)
+
+
+### Bug Fixes
+
+* **security:** safe-qube 55.8 → 96.4 ([#313](https://github.com/jrjohn/arcana-cloud-nodejs/issues/313)) ([dfdd2e4](https://github.com/jrjohn/arcana-cloud-nodejs/commit/dfdd2e45906e72b3adc1c0b9f72944056c58655d))
+
 ## [1.5.6](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.5...v1.5.6) (2026-12-03)
 
 
