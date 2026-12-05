@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.9](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.8...v1.5.9) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update dependency inversify to v8.3.1 ([#318](https://github.com/jrjohn/arcana-cloud-nodejs/issues/318)) ([67a980c](https://github.com/jrjohn/arcana-cloud-nodejs/commit/67a980c13cdc29e8f6544c29839ce5dd14baa922))
+
 ## [1.5.8](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.7...v1.5.8) (2026-12-03)
 
 
