@@ -115,6 +115,23 @@ pipeline {
                         http://arcana-ci-node-controller:3000 http-layered 300
                     docker network disconnect arcana-ci-node-net $JENKINS_ID 2>/dev/null || true
                 '''
+                // DAST — OBSERVE MODE: ZAP API scan (from /api-docs/openapi.json) + cross-account authz
+                // checks (.safe-qube-authz.yaml) against this stack while it is still up (smoke test
+                // passed; teardown is in post). scripts/dast-scan.sh always exits 0 and records
+                // safe-qube's rc; any non-zero rc only marks this stage UNSTABLE, never the build.
+                // Promote to blocking once CI has a track record.
+                withCredentials([usernamePassword(credentialsId: 'github-credentials', usernameVariable: 'SQ_GH_USER', passwordVariable: 'GITHUB_TOKEN')]) {
+                    sh 'bash scripts/dast-scan.sh arcana-ci-node-net http://arcana-ci-node-controller:3000 safe-qube-dast-reports'
+                }
+                archiveArtifacts artifacts: 'safe-qube-dast-reports/**', allowEmptyArchive: true
+                script {
+                    def dastRc = fileExists('safe-qube-dast-reports/exit-code') ? readFile('safe-qube-dast-reports/exit-code').trim() : 'missing'
+                    if (dastRc != '0') {
+                        catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                            error("DAST (observe mode): safe-qube dast exit ${dastRc} — see safe-qube-dast-reports")
+                        }
+                    }
+                }
             }
             post {
                 always {
@@ -247,7 +264,7 @@ pipeline {
                             scan /src --framework cloud-nodejs --ci --format json,markdown,sarif,pr-comment -o /output >/dev/null
                         tar --exclude=./.git --exclude=./target --exclude=./node_modules --exclude=./build \\
                             --exclude=./.gradle --exclude=./coverage --exclude=./.scannerwork \\
-                            --exclude=./arch-qube-reports --exclude=./safe-qube-reports \\
+                            --exclude=./arch-qube-reports --exclude=./safe-qube-reports --exclude=./safe-qube-dast-reports \\
                             -C . -cf - . | docker cp - "\$SQ":/src
                         set +e
                         docker start -a "\$SQ"
