@@ -30,9 +30,17 @@ COPY --from=builder /app/dist ./dist
 COPY src/grpc/protos ./src/grpc/protos
 # Run as an unprivileged user (UID/GID 10001) so the image also satisfies a
 # Kubernetes runAsNonRoot / runAsUser: 10001 securityContext.
-RUN addgroup -g 10001 -S app && adduser -u 10001 -S -G app -h /tmp app
-ENV HOME=/tmp npm_config_cache=/tmp/.npm
+# npm / npx / corepack / yarn are not used at runtime (the prisma CLI is run via
+# ./node_modules/.bin/prisma) and carry most of the image's HIGH CVEs in their
+# bundled dependencies, so drop them from the final image. apk upgrade picks up
+# fixed OS packages when the node base tag lags.
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+              /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+              /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
+    && addgroup -g 10001 -S app && adduser -u 10001 -S -G app -h /tmp app
+ENV HOME=/tmp
 USER 10001:10001
 EXPOSE 3000
-# Default: run app. Override with 'sh -c "npx prisma migrate deploy && node dist/index.js"' for migration
+# Default: run app. Override with 'sh -c "./node_modules/.bin/prisma migrate deploy && node dist/index.js"' for migration
 CMD ["node", "dist/index.js"]
