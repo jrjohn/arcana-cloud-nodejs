@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.10](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.9...v1.5.10) (2026-12-06)
+
+
+### Bug Fixes
+
+* **image:** 0/19 → 0/0 critical/high ([#320](https://github.com/jrjohn/arcana-cloud-nodejs/issues/320)) ([757b2d6](https://github.com/jrjohn/arcana-cloud-nodejs/commit/757b2d622fd8ce5cb712f378d8cbbae32d96351f))
+* **image:** 執行映像移除 npm/npx/corepack/yarn,high 19→0 ([757b2d6](https://github.com/jrjohn/arcana-cloud-nodejs/commit/757b2d622fd8ce5cb712f378d8cbbae32d96351f))
+
 ## [1.5.9](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.8...v1.5.9) (2026-12-05)
 
 
