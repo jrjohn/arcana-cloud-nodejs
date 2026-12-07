@@ -81,6 +81,7 @@ describe('HTTPServiceCommunicationImpl', () => {
       const response = await communication.getUsers({ page: 1, perPage: 10 });
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/v1/users', {
+        headers: {},
         params: { page: 1, perPage: 10 }
       });
       expect(response).toEqual(result);
@@ -91,7 +92,7 @@ describe('HTTPServiceCommunicationImpl', () => {
 
       const response = await communication.getUserById(1);
 
-      expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/v1/users/1');
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/v1/users/1', { headers: {} });
       expect(response).toEqual(mockPublicUser);
     });
 
@@ -101,7 +102,7 @@ describe('HTTPServiceCommunicationImpl', () => {
       const createData = { username: 'new', email: 'new@example.com', password: 'Test@1234' };
       const response = await communication.createUser(createData);
 
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/users', createData);
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/users', createData, { headers: {} });
       expect(response).toEqual(mockPublicUser);
     });
 
@@ -111,7 +112,7 @@ describe('HTTPServiceCommunicationImpl', () => {
 
       const response = await communication.updateUser(1, { firstName: 'Updated' });
 
-      expect(mockAxiosInstance.put).toHaveBeenCalledWith('/api/v1/users/1', { firstName: 'Updated' });
+      expect(mockAxiosInstance.put).toHaveBeenCalledWith('/api/v1/users/1', { firstName: 'Updated' }, { headers: {} });
       expect(response.firstName).toBe('Updated');
     });
 
@@ -120,7 +121,7 @@ describe('HTTPServiceCommunicationImpl', () => {
 
       const response = await communication.deleteUser(1);
 
-      expect(mockAxiosInstance.delete).toHaveBeenCalledWith('/api/v1/users/1');
+      expect(mockAxiosInstance.delete).toHaveBeenCalledWith('/api/v1/users/1', { headers: {} });
       expect(response).toBe(true);
     });
 
@@ -135,7 +136,7 @@ describe('HTTPServiceCommunicationImpl', () => {
       expect(mockAxiosInstance.put).toHaveBeenCalledWith('/api/v1/users/1/password', {
         oldPassword: 'old',
         newPassword: 'new'
-      });
+      }, { headers: {} });
       expect(response).toBe(true);
     });
 
@@ -145,7 +146,7 @@ describe('HTTPServiceCommunicationImpl', () => {
 
       const response = await communication.verifyUser(1);
 
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/users/1/verify');
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/users/1/verify', undefined, { headers: {} });
       expect(response.isVerified).toBe(true);
     });
 
@@ -157,7 +158,7 @@ describe('HTTPServiceCommunicationImpl', () => {
 
       expect(mockAxiosInstance.put).toHaveBeenCalledWith('/api/v1/users/1/status', {
         status: UserStatus.SUSPENDED
-      });
+      }, { headers: {} });
       expect(response.status).toBe(UserStatus.SUSPENDED);
     });
   });
@@ -170,7 +171,7 @@ describe('HTTPServiceCommunicationImpl', () => {
       const loginData = { usernameOrEmail: 'testuser', password: 'password' };
       const response = await communication.login(loginData);
 
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/auth/login', loginData);
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/auth/login', loginData, { headers: {} });
       expect(response).toEqual(authResult);
     });
 
@@ -181,7 +182,7 @@ describe('HTTPServiceCommunicationImpl', () => {
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/auth/logout', {
         token: 'access-token'
-      });
+      }, { headers: {} });
       expect(response).toBe(true);
     });
 
@@ -192,7 +193,7 @@ describe('HTTPServiceCommunicationImpl', () => {
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/auth/refresh', {
         refreshToken: 'refresh-token'
-      });
+      }, { headers: {} });
       expect(response).toEqual(mockTokenPair);
     });
 
@@ -203,7 +204,7 @@ describe('HTTPServiceCommunicationImpl', () => {
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/auth/validate', {
         token: 'access-token'
-      });
+      }, { headers: {} });
       expect(response).toEqual(mockPublicUser);
     });
 
@@ -214,7 +215,7 @@ describe('HTTPServiceCommunicationImpl', () => {
       const registerData = { username: 'new', email: 'new@example.com', password: 'Test@1234' };
       const response = await communication.register(registerData);
 
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/auth/register', registerData);
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/auth/register', registerData, { headers: {} });
       expect(response).toEqual(authResult);
     });
 
@@ -225,7 +226,7 @@ describe('HTTPServiceCommunicationImpl', () => {
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/auth/tokens/revoke-all', {
         userId: 1
-      });
+      }, { headers: {} });
       expect(response).toBe(5);
     });
 
@@ -235,7 +236,7 @@ describe('HTTPServiceCommunicationImpl', () => {
 
       const response = await communication.getUserTokens(1);
 
-      expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/v1/auth/tokens/1');
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/v1/auth/tokens/1', { headers: {} });
       expect(response).toEqual(tokens);
     });
   });

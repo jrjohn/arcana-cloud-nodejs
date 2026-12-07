@@ -312,6 +312,37 @@ describe('User Integration Tests', () => {
       expect(response.body.data.firstName).toBe('Updated');
     });
 
+    // Mass assignment: privileged fields must never reach the service layer from a self-update.
+    it.each([
+      [{ role: 'ADMIN' }],
+      [{ isVerified: true }],
+      [{ firstName: 'Ok', status: 'ACTIVE' }],
+      [{ firstName: 'Ok', passwordHash: 'x' }]
+    ])('should reject privileged/unknown field in self-update %j (mass assignment)', async (body) => {
+      mockService.validateToken.mockResolvedValue(mockUser);
+      mockService.updateUser.mockResolvedValue(mockUser);
+
+      const response = await request(app)
+        .put('/api/users/1')
+        .set('Authorization', 'Bearer user-token')
+        .send(body);
+
+      expect(response.status).toBe(400);
+      expect(mockService.updateUser).not.toHaveBeenCalled();
+    });
+
+    it('should forward only the parsed (schema) body to the service', async () => {
+      mockService.validateToken.mockResolvedValue(mockUser);
+      mockService.updateUser.mockResolvedValue(mockUser);
+
+      await request(app)
+        .put('/api/users/1')
+        .set('Authorization', 'Bearer user-token')
+        .send({ firstName: 'Updated' });
+
+      expect(mockService.updateUser).toHaveBeenCalledWith(1, { firstName: 'Updated' });
+    });
+
     it('should update any user for admin', async () => {
       mockService.validateToken.mockResolvedValue(mockAdminUser);
       mockService.updateUser.mockResolvedValue(mockUser);

@@ -92,4 +92,34 @@ process.stdout.write((d.data||{}).username||'?');
 echo "  ✓ Auth call OK — user: ${ME_USER}"
 
 echo ""
-echo "=== ✅ All 4 smoke tests PASSED [${LABEL}] ==="
+# ── 5. User routes through every layer (GET/PUT /api/v1/users/:id) ──
+# In layered mode these cross controller → service over the network; the service layer
+# re-authorizes the caller, so they only work if the caller identity is forwarded.
+ME_ID=$(node -e "
+const d=JSON.parse(require('fs').readFileSync('/tmp/smoke-me-${LABEL}.json','utf8'));
+process.stdout.write(String((d.data||{}).id||''));
+" 2>/dev/null || echo "")
+[ -z "${ME_ID}" ] && echo "  ✗ No user id in /auth/me response" && exit 1
+
+expect_code() { # <expected> <label> <curl args...>
+  local want="$1" what="$2"; shift 2
+  local got
+  got=$(curl -s -o /tmp/smoke-step-${LABEL}.json -w "%{http_code}" "$@" 2>/dev/null || echo "000")
+  if [ "${got}" != "${want}" ]; then
+    echo "  ✗ ${what} — HTTP ${got} (want ${want})"
+    cat /tmp/smoke-step-${LABEL}.json 2>/dev/null || true
+    exit 1
+  fi
+  echo "  ✓ ${what} — HTTP ${got}"
+}
+echo ""
+echo "▶ [5/5] User routes (GET/PUT /api/v1/users/${ME_ID}) ..."
+AUTH=(-H "Authorization: Bearer ${TOKEN}" -H "Content-Type: application/json")
+expect_code 200 "GET own user" "${AUTH[@]}" "${BASE_URL}/api/v1/users/${ME_ID}"
+expect_code 200 "PUT own firstName" -X PUT "${AUTH[@]}" -d '{"firstName":"Smoke"}' "${BASE_URL}/api/v1/users/${ME_ID}"
+expect_code 400 "PUT own role=ADMIN rejected (mass assignment)" -X PUT "${AUTH[@]}" -d '{"role":"ADMIN"}' "${BASE_URL}/api/v1/users/${ME_ID}"
+expect_code 400 "PUT own isVerified rejected (mass assignment)" -X PUT "${AUTH[@]}" -d '{"isVerified":true}' "${BASE_URL}/api/v1/users/${ME_ID}"
+expect_code 401 "GET user without token" "${BASE_URL}/api/v1/users/${ME_ID}"
+
+echo ""
+echo "=== ✅ All 5 smoke tests PASSED [${LABEL}] ==="

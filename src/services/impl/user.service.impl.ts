@@ -79,7 +79,7 @@ export class UserServiceImpl implements IUserService {
       }
     }
 
-    const updatedUser = await this.userDao.update(id, data);
+    const updatedUser = await this.userDao.update(id, pickUpdatableFields(data));
     return this.excludePassword(updatedUser);
   }
 
@@ -168,4 +168,19 @@ export class UserServiceImpl implements IUserService {
       pagination: result.pagination
     };
   }
+}
+
+/**
+ * Profile fields a user may change through updateUser. Privileged fields (role, status,
+ * isVerified, passwordHash, ...) have dedicated admin-only operations and are never written
+ * here, whatever the caller sends — defence in depth behind the controller's schema.
+ */
+const UPDATABLE_USER_FIELDS = ['email', 'firstName', 'lastName', 'phone', 'avatarUrl'] as const satisfies readonly (keyof UpdateUserData)[];
+
+function pickUpdatableFields(data: UpdateUserData): UpdateUserData {
+  const out: Record<string, unknown> = {};
+  for (const key of UPDATABLE_USER_FIELDS) {
+    if (data[key] !== undefined) out[key] = data[key];
+  }
+  return out as UpdateUserData;
 }
