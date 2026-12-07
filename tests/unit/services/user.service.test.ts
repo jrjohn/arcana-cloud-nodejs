@@ -162,6 +162,15 @@ describe('UserServiceImpl', () => {
   });
 
   describe('updateUser', () => {
+    it('should never write privileged fields even if a caller passes them (mass assignment)', async () => {
+      vi.mocked(mockRepository.findById).mockResolvedValue(mockUser);
+      vi.mocked(mockRepository.update).mockResolvedValue(mockUser);
+
+      await service.updateUser(1, { firstName: 'X', role: 'ADMIN', isVerified: true, status: 'ACTIVE', passwordHash: 'h' } as never);
+
+      expect(mockRepository.update).toHaveBeenCalledWith(1, { firstName: 'X' });
+    });
+
     it('should update user', async () => {
       const updatedUser = { ...mockUser, ...mockUpdateUserData };
       vi.mocked(mockRepository.findById).mockResolvedValue(mockUser);

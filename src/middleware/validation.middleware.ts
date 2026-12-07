@@ -5,11 +5,16 @@ import { ValidationError } from '../utils/exceptions.js';
 export const validateSchema = (schema: ZodObject) => {
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     try {
-      await schema.parseAsync({
+      const parsed = await schema.parseAsync({
         body: req.body,
         query: req.query,
         params: req.params
-      });
+      }) as { body?: unknown };
+      // Hand downstream only what the schema accepted (unknown keys stripped / rejected by
+      // .strict()), never the raw client payload — otherwise extra fields reach the DB (mass assignment).
+      if (schema.shape.body !== undefined) {
+        req.body = parsed.body;
+      }
       next();
     } catch (error) {
       if (error instanceof ZodError) {

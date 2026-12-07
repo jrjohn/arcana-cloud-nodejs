@@ -6,7 +6,7 @@ import compression from 'compression';
 import { config } from './config.js';
 import { container } from './di/index.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
-import { requestIdMiddleware, requestLoggerMiddleware } from './middleware/request.middleware.js';
+import { requestIdMiddleware, requestLoggerMiddleware, requestContextMiddleware } from './middleware/request.middleware.js';
 import { apiRateLimiter } from './middleware/rate-limit.middleware.js';
 import authController from './controllers/auth.controller.js';
 import userController from './controllers/user.controller.js';
@@ -35,6 +35,7 @@ export function createApp(): Express {
 
   app.use(requestIdMiddleware);
   app.use(requestLoggerMiddleware);
+  app.use(requestContextMiddleware);
 
   if (config.rateLimit.enabled) {
     app.use(apiRateLimiter);

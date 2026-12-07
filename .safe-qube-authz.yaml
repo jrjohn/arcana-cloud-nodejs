@@ -57,3 +57,6 @@ checks:
   - name: B cannot mark own account verified (mass assignment)
     request: {method: PUT, path: "/api/v1/users/{b_id}", auth: b_token, json: {isVerified: true}}
     expect: [400, 403]
+  - name: B cannot change own status via profile update (mass assignment)
+    request: {method: PUT, path: "/api/v1/users/{b_id}", auth: b_token, json: {firstName: "Sq3", status: "SUSPENDED"}}
+    expect: [400, 403]

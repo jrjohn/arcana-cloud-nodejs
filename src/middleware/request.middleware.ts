@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { logger } from '../utils/logger.js';
+import { runWithRequestContext } from '../communication/request-context.js';
 
 export const requestIdMiddleware = (
   req: Request,
@@ -34,4 +35,19 @@ export const requestLoggerMiddleware = (
   });
 
   next();
+};
+
+/**
+ * Binds the caller's Authorization header + request id to the async context so that, in
+ * layered mode, remote calls to the next layer authenticate as the same caller.
+ */
+export const requestContextMiddleware = (
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): void => {
+  runWithRequestContext(
+    { authorization: req.headers.authorization, requestId: req.requestId },
+    () => next()
+  );
 };

@@ -28,7 +28,7 @@ export const UpdateUserSchema = z.object({
     lastName: z.string().min(1).max(50).optional(),
     phone: z.string().max(20).optional(),
     avatarUrl: z.string().url('Invalid URL').optional()
-  })
+  }).strict() // role / isVerified / status / passwordHash etc. → 400, never silently written
 });
 
 export const ChangePasswordSchema = z.object({
