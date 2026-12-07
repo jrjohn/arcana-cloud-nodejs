@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.11](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.10...v1.5.11) (2026-12-07)
+
+
+### Bug Fixes
+
+* **security:** 分層模式轉送呼叫者身分 + 擋 PUT /users/:id mass assignment ([#323](https://github.com/jrjohn/arcana-cloud-nodejs/issues/323)) ([aed3443](https://github.com/jrjohn/arcana-cloud-nodejs/commit/aed34430e5fd469b5db24f7762b95a90d8fe5820))
+
 ## [1.5.10](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.9...v1.5.10) (2026-12-06)
 
 
