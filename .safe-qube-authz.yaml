@@ -1,0 +1,59 @@
+# Cross-account access checks run by `safe-qube dast` against the CI layered HTTP stack
+# (Jenkinsfile "Integration: Layered HTTP" → scripts/dast-scan.sh). Paths/codes from
+# src/controllers/user.controller.ts + src/middleware/auth.middleware.ts:
+#   GET/PUT /api/v1/users/:userId -> tokenRequired; non-admin only own id, else AuthorizationError (403)
+#   GET     /api/v1/users         -> roleRequired([ADMIN]) (403)
+#   DELETE  /api/v1/users/:userId -> roleRequired([ADMIN]) (403)
+#   no token                      -> 401
+# Register returns {data: {user: {id}, tokens: {accessToken}}}.
+steps:
+  - name: register A
+    request:
+      method: POST
+      path: /api/v1/auth/register
+      json: {username: "sqa{rand}a", email: "sqa{rand}a@test.com", password: "SqPw{rand}!aA1", firstName: "Sq", lastName: "A"}
+    capture: {a_token: data.tokens.accessToken, a_id: data.user.id}
+  - name: register B
+    request:
+      method: POST
+      path: /api/v1/auth/register
+      json: {username: "sqa{rand}b", email: "sqa{rand}b@test.com", password: "SqPw{rand}!bB1", firstName: "Sq", lastName: "B"}
+    capture: {b_token: data.tokens.accessToken, b_id: data.user.id}
+checks:
+  - name: A reads own record
+    control: true
+    request: {method: GET, path: "/api/v1/users/{a_id}", auth: a_token}
+    expect: [200]
+  - name: B cannot read A's record
+    request: {method: GET, path: "/api/v1/users/{a_id}", auth: b_token}
+    expect: [403, 404]
+  - name: anonymous cannot read A's record
+    request: {method: GET, path: "/api/v1/users/{a_id}"}
+    expect: [401, 403]
+  - name: normal user cannot list all users (admin-only)
+    request: {method: GET, path: /api/v1/users, auth: b_token}
+    expect: [403]
+  - name: B cannot update A's record
+    request: {method: PUT, path: "/api/v1/users/{a_id}", auth: b_token, json: {firstName: "pwned"}}
+    expect: [403, 404]
+  - name: B cannot delete A's record (admin-only)
+    request: {method: DELETE, path: "/api/v1/users/{a_id}", auth: b_token}
+    expect: [403, 404]
+  - name: B cannot verify own account (admin-only endpoint)
+    request: {method: POST, path: "/api/v1/users/{b_id}/verify", auth: b_token}
+    expect: [403]
+  - name: B cannot set own status (admin-only endpoint)
+    request: {method: PUT, path: "/api/v1/users/{b_id}/status", auth: b_token, json: {status: "ACTIVE"}}
+    expect: [403]
+  # Mass assignment: UpdateUserSchema only allows email/firstName/lastName/phone/avatarUrl, but
+  # validateSchema() does not replace req.body with the parsed result, so extra keys reach Prisma.
+  - name: B updates own first name (self-update works)
+    control: true
+    request: {method: PUT, path: "/api/v1/users/{b_id}", auth: b_token, json: {firstName: "Sq2"}}
+    expect: [200]
+  - name: B cannot make itself ADMIN (mass assignment)
+    request: {method: PUT, path: "/api/v1/users/{b_id}", auth: b_token, json: {role: "ADMIN"}}
+    expect: [400, 403]
+  - name: B cannot mark own account verified (mass assignment)
+    request: {method: PUT, path: "/api/v1/users/{b_id}", auth: b_token, json: {isVerified: true}}
+    expect: [400, 403]

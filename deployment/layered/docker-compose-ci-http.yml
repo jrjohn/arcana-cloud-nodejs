@@ -53,6 +53,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}  # generated per run by the Jenkinsfile
       DEPLOYMENT_MODE: layered
       DEPLOYMENT_LAYER: repository
+      RATE_LIMIT_ENABLED: "false"  # CI only: DAST (ZAP + safe-qube) would hit 429 after 100 requests
       COMMUNICATION_PROTOCOL: direct
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/health"]
@@ -77,6 +78,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}  # generated per run by the Jenkinsfile
       DEPLOYMENT_MODE: layered
       DEPLOYMENT_LAYER: service
+      RATE_LIMIT_ENABLED: "false"  # CI only: DAST (ZAP + safe-qube) would hit 429 after 100 requests
       COMMUNICATION_PROTOCOL: http
       REPOSITORY_URLS: "http://arcana-ci-node-repository:3002"
     healthcheck:
@@ -102,6 +104,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}  # generated per run by the Jenkinsfile
       DEPLOYMENT_MODE: layered
       DEPLOYMENT_LAYER: controller
+      RATE_LIMIT_ENABLED: "false"  # CI only: DAST (ZAP + safe-qube) would hit 429 after 100 requests
       COMMUNICATION_PROTOCOL: http
       SERVICE_URLS: "http://arcana-ci-node-service:3001"
     ports:

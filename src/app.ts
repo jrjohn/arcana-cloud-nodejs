@@ -12,6 +12,7 @@ import authController from './controllers/auth.controller.js';
 import userController from './controllers/user.controller.js';
 import publicController from './controllers/public.controller.js';
 import healthController from './controllers/health.controller.js';
+import openApiController from './controllers/openapi.controller.js';
 
 export function createApp(): Express {
   const app = express();
@@ -45,6 +46,7 @@ export function createApp(): Express {
   app.use('/api/v1/auth', authController);
   app.use('/api/v1/users', userController);
   app.use('/public', publicController);
+  app.use('/api-docs', openApiController);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
