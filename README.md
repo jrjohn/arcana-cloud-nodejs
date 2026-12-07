@@ -6,7 +6,7 @@
 ![TypeScript](.github/badges/typescript-6-0-3-3178c6-cea4c816.svg)
 ![Express](.github/badges/express-5-3-0-000000-f573fa63.svg)
 ![gRPC](.github/badges/grpc-1-14-7-4285f4-bcfa5f88.svg)
-![InversifyJS](.github/badges/inversifyjs-8-3-0-ff6b6b-92d3ccc6.svg)
+![InversifyJS](.github/badges/inversifyjs-8-3-1-ff6b6b-60cc2ffe.svg)
 ![architecture](.github/badges/architecture-microservices-blue-bbd63a48.svg)
 ![tests](.github/badges/tests-694-passing-brightgreen-a857fb6e.svg)
 ![Events](.github/badges/events-domain-events-9b59b6-e4770ddd.svg)
