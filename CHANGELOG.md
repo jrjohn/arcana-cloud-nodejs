@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.12](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.11...v1.5.12) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update typescript-eslint monorepo to v8.75.0 ([#326](https://github.com/jrjohn/arcana-cloud-nodejs/issues/326)) ([f83d5d4](https://github.com/jrjohn/arcana-cloud-nodejs/commit/f83d5d49f32a91e39f87caec12d2ab747a08c373))
+
 ## [1.5.11](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.10...v1.5.11) (2026-12-07)
 
 
