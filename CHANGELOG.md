@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.13](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.12...v1.5.13) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update dependency vite to v8.4.2 ([#329](https://github.com/jrjohn/arcana-cloud-nodejs/issues/329)) ([fc188aa](https://github.com/jrjohn/arcana-cloud-nodejs/commit/fc188aa8cf4d21862a5cc080c82b41c223c79354))
+
 ## [1.5.12](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.11...v1.5.12) (2026-12-08)
 
 
