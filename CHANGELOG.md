@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.14](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.13...v1.5.14) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** update dependency helmet to v8.3.1 ([#331](https://github.com/jrjohn/arcana-cloud-nodejs/issues/331)) ([443baae](https://github.com/jrjohn/arcana-cloud-nodejs/commit/443baaeb6a70e10ef32da11ef15b28027607ed9b))
+
 ## [1.5.13](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.12...v1.5.13) (2026-12-08)
 
 
