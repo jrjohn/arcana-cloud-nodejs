@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.15](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.14...v1.5.15) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** update dependency helmet to v9 ([#334](https://github.com/jrjohn/arcana-cloud-nodejs/issues/334)) ([563c055](https://github.com/jrjohn/arcana-cloud-nodejs/commit/563c0558fc93b5954b44925d396f48fcb91b44d3))
+
 ## [1.5.14](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.13...v1.5.14) (2026-12-09)
 
 
