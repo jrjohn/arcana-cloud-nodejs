@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
 import { GRPCServiceCommunicationImpl, GRPCRepositoryCommunicationImpl } from '../../../src/communication/impl/grpc.impl.js';
+const TEST_SECRET = 'unit-test-inter-layer-secret-0123456789abcdef';
 import { UserRole, UserStatus } from '../../../src/models/user.model.js';
 
 vi.mock('@grpc/grpc-js');
@@ -63,7 +64,7 @@ describe('GRPCServiceCommunicationImpl', () => {
     } as unknown as grpc.GrpcObject);
     vi.mocked(grpc.credentials.createInsecure).mockReturnValue({} as grpc.ChannelCredentials);
 
-    communication = new GRPCServiceCommunicationImpl(['localhost:50051']);
+    communication = new GRPCServiceCommunicationImpl(['localhost:50051'], TEST_SECRET);
   });
 
   describe('constructor', () => {
@@ -78,11 +79,11 @@ describe('GRPCServiceCommunicationImpl', () => {
           oneofs: true
         })
       );
-      expect(MockServiceClient).toHaveBeenCalledWith('localhost:50051', expect.anything());
+      expect(MockServiceClient).toHaveBeenCalledWith('localhost:50051', expect.anything(), expect.objectContaining({ interceptors: expect.any(Array) }));
     });
 
     it('should create multiple clients for multiple URLs', () => {
-      new GRPCServiceCommunicationImpl(['localhost:50051', 'localhost:50052']);
+      new GRPCServiceCommunicationImpl(['localhost:50051', 'localhost:50052'], TEST_SECRET);
 
       expect(MockServiceClient).toHaveBeenCalledTimes(3); // Including the one from beforeEach
     });
@@ -361,7 +362,7 @@ describe('GRPCRepositoryCommunicationImpl', () => {
     } as unknown as grpc.GrpcObject);
     vi.mocked(grpc.credentials.createInsecure).mockReturnValue({} as grpc.ChannelCredentials);
 
-    communication = new GRPCRepositoryCommunicationImpl(['localhost:50052']);
+    communication = new GRPCRepositoryCommunicationImpl(['localhost:50052'], TEST_SECRET);
   });
 
   it('should query entities', async () => {
@@ -468,5 +469,18 @@ describe('GRPCRepositoryCommunicationImpl', () => {
     });
 
     await expect(communication.query('users', {})).rejects.toThrow('gRPC error');
+  });
+});
+
+describe('GRPC communication requires an inter-layer secret', () => {
+  it('throws when GRPC_SHARED_SECRET is not configured', () => {
+    const prev = process.env.GRPC_SHARED_SECRET;
+    delete process.env.GRPC_SHARED_SECRET;
+    try {
+      expect(() => new GRPCServiceCommunicationImpl(['localhost:50051'])).toThrow(/GRPC_SHARED_SECRET/);
+      expect(() => new GRPCRepositoryCommunicationImpl(['localhost:50052'])).toThrow(/GRPC_SHARED_SECRET/);
+    } finally {
+      if (prev !== undefined) process.env.GRPC_SHARED_SECRET = prev;
+    }
   });
 });

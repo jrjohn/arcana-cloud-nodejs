@@ -6,7 +6,7 @@ import { IAuthService, LoginData, AuthResult } from '../auth.service.interface.j
 import { UserRepository } from '../../repository/user.repository.js';
 import { OAuthTokenRepository } from '../../repository/oauth-token.repository.js';
 import { User, UserPublic, CreateUserData, UserStatus } from '../../models/user.model.js';
-import { OAuthToken, TokenPair } from '../../models/oauth-token.model.js';
+import { OAuthTokenInfo, TokenPair } from '../../models/oauth-token.model.js';
 import { AuthenticationError, ConflictError } from '../../utils/exceptions.js';
 import { config } from '../../config.js';
 import { TOKENS } from '../../di/tokens.js';
@@ -275,7 +275,9 @@ export class AuthServiceImpl implements IAuthService {
     return count;
   }
 
-  async getUserTokens(userId: number): Promise<OAuthToken[]> {
-    return this.tokenDao.findActiveByUserId(userId);
+  async getUserTokens(userId: number): Promise<OAuthTokenInfo[]> {
+    const tokens = await this.tokenDao.findActiveByUserId(userId);
+    // Strip token values: callers only ever get metadata.
+    return tokens.map(({ accessToken: _a, refreshToken: _r, ...info }) => info);
   }
 }

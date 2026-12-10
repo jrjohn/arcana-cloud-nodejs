@@ -5,7 +5,8 @@ import { resolve, TOKENS } from '../di/index.js';
 import type { IUserRepository } from '../repositories/user.repository.interface.js';
 import type { IAuthService } from '../services/auth.service.interface.js';
 import type { IUserService } from '../services/user.service.interface.js';
-import type { OAuthToken } from '../models/oauth-token.model.js';
+import type { OAuthTokenInfo } from '../models/oauth-token.model.js';
+import { loadInterLayerSecret, requireInterLayerAuth } from './inter-layer-auth.js';
 
 const LOADER_OPTIONS = {
   keepCase: true,
@@ -20,6 +21,7 @@ const LOADER_OPTIONS = {
 // ---------------------------------------------------------------------------
 
 export function startRepositoryGRPCServer(port: number): grpc.Server {
+  const secret = loadInterLayerSecret();
   const packageDef = protoLoader.loadSync(
     './src/grpc/protos/repository_service.proto',
     LOADER_OPTIONS
@@ -27,7 +29,7 @@ export function startRepositoryGRPCServer(port: number): grpc.Server {
   const proto = grpc.loadPackageDefinition(packageDef);
   const server = new grpc.Server();
 
-  server.addService((proto.arcana as any).RepositoryService.service, {
+  server.addService((proto.arcana as any).RepositoryService.service, requireInterLayerAuth({
     HealthCheck: (_call: any, callback: any) => {
       callback(null, {
         healthy: true,
@@ -129,7 +131,7 @@ export function startRepositoryGRPCServer(port: number): grpc.Server {
         callback({ code: grpc.status.INTERNAL, message: e.message });
       }
     },
-  });
+  }, secret));
 
   server.bindAsync(
     `0.0.0.0:${port}`,
@@ -151,6 +153,7 @@ export function startRepositoryGRPCServer(port: number): grpc.Server {
 // ---------------------------------------------------------------------------
 
 export function startServiceGRPCServer(port: number): grpc.Server {
+  const secret = loadInterLayerSecret();
   const packageDef = protoLoader.loadSync(
     './src/grpc/protos/user_service.proto',
     LOADER_OPTIONS
@@ -175,11 +178,10 @@ export function startServiceGRPCServer(port: number): grpc.Server {
     last_login_at: u.lastLoginAt instanceof Date ? u.lastLoginAt.toISOString() : (u.lastLoginAt || '')
   });
 
-  const transformToken = (t: OAuthToken) => ({
+  // Token values are never sent over the wire — metadata only.
+  const transformToken = (t: OAuthTokenInfo) => ({
     id: t.id,
     user_id: t.userId,
-    access_token: t.accessToken,
-    refresh_token: t.refreshToken,
     token_type: t.tokenType,
     expires_at: t.expiresAt instanceof Date ? t.expiresAt.toISOString() : (t.expiresAt || ''),
     client_name: t.clientName || '',
@@ -190,7 +192,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
     updated_at: t.updatedAt instanceof Date ? t.updatedAt.toISOString() : (t.updatedAt || '')
   });
 
-  server.addService((proto.arcana as any).UserService.service, {
+  server.addService((proto.arcana as any).UserService.service, requireInterLayerAuth({
     HealthCheck: (_call: any, callback: any) => {
       callback(null, {
         healthy: true,
@@ -419,7 +421,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
         callback({ code: grpc.status.INTERNAL, message: e.message });
       }
     },
-  });
+  }, secret));
 
   server.bindAsync(
     `0.0.0.0:${port}`,

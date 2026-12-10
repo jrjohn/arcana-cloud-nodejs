@@ -8,7 +8,7 @@ import {
   AuthResult
 } from '../interfaces.js';
 import { UserPublic, CreateUserData, UpdateUserData, UserStatus } from '../../models/user.model.js';
-import { TokenPair, OAuthToken } from '../../models/oauth-token.model.js';
+import { TokenPair, OAuthTokenInfo } from '../../models/oauth-token.model.js';
 import { PaginatedResult } from '../../repositories/user.repository.interface.js';
 import { IUserService } from '../../services/user.service.interface.js';
 import { IAuthService } from '../../services/auth.service.interface.js';
@@ -77,7 +77,7 @@ export class DirectServiceCommunicationImpl implements ServiceCommunication {
     return this.authService.revokeAllTokens(userId);
   }
 
-  async getUserTokens(userId: number): Promise<OAuthToken[]> {
+  async getUserTokens(userId: number): Promise<OAuthTokenInfo[]> {
     return this.authService.getUserTokens(userId);
   }
 }

@@ -156,6 +156,8 @@ pipeline {
                     JENKINS_ID=$(hostname)
                     # Per-run JWT signing secret (never committed); compose reads it as ${JWT_SECRET}.
                     export JWT_SECRET=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \\n')
+                    # Per-run inter-layer gRPC secret; the gRPC layers refuse to start without it.
+                    export GRPC_SHARED_SECRET=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \\n')
                     NODE_IMAGE=placeholder docker compose -p arcana-ci-node-grpc \
                         -f deployment/layered/docker-compose-ci-grpc.yml \
                         down -v --remove-orphans 2>/dev/null || true
@@ -178,7 +180,7 @@ pipeline {
                         echo "=== Repository container logs ==="
                         docker logs arcana-ci-node-grpc-repository 2>&1 | tail -30 || true
                         docker network disconnect arcana-ci-node-grpc-net $(hostname) 2>/dev/null || true
-                        NODE_IMAGE=placeholder docker compose -p arcana-ci-node-grpc \
+                        GRPC_SHARED_SECRET=placeholder NODE_IMAGE=placeholder docker compose -p arcana-ci-node-grpc \
                             -f deployment/layered/docker-compose-ci-grpc.yml \
                             down -v --remove-orphans 2>/dev/null || true
                     '''

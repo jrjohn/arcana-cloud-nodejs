@@ -401,7 +401,10 @@ describe('AuthServiceImpl', () => {
       const result = await service.getUserTokens(1);
 
       expect(mockTokenRepository.findActiveByUserId).toHaveBeenCalledWith(1);
-      expect(result).toEqual(tokens);
+      const { accessToken: _a, refreshToken: _r, ...info } = mockOAuthToken;
+      expect(result).toEqual([info]);
+      expect(result[0]).not.toHaveProperty('accessToken');
+      expect(result[0]).not.toHaveProperty('refreshToken');
     });
   });
 });

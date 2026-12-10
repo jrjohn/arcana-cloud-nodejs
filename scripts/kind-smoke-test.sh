@@ -81,6 +81,7 @@ kubectl create namespace "${NS}" --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n "${NS}" create secret generic arcana-ci-secrets \
   --from-literal=DB_PASSWORD="$(rand_hex)" \
   --from-literal=JWT_SECRET="$(rand_hex)" \
+  --from-literal=GRPC_SHARED_SECRET="$(rand_hex)" \
   --from-literal=MYSQL_ROOT_PASSWORD="$(rand_hex)" \
   --dry-run=client -o yaml | kubectl apply -f -
 

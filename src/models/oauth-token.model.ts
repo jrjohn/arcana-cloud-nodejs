@@ -13,6 +13,9 @@ export interface OAuthToken {
   updatedAt: Date;
 }
 
+/** Token metadata safe to return to callers: never includes the token values. */
+export type OAuthTokenInfo = Omit<OAuthToken, 'accessToken' | 'refreshToken'>;
+
 export interface TokenPair {
   accessToken: string;
   refreshToken: string;

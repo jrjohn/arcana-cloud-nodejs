@@ -1,5 +1,5 @@
 import { UserPublic, CreateUserData, UpdateUserData, UserStatus } from '../models/user.model.js';
-import { TokenPair, OAuthToken } from '../models/oauth-token.model.js';
+import { TokenPair, OAuthTokenInfo } from '../models/oauth-token.model.js';
 import { PaginatedResult, UserFilterParams } from '../repositories/user.repository.interface.js';
 
 export enum DeploymentMode {
@@ -56,7 +56,7 @@ export interface ServiceCommunication {
   validateToken(token: string): Promise<UserPublic>;
   register(data: CreateUserData): Promise<AuthResult>;
   revokeAllTokens(userId: number): Promise<number>;
-  getUserTokens(userId: number): Promise<OAuthToken[]>;
+  getUserTokens(userId: number): Promise<OAuthTokenInfo[]>;
 }
 
 export interface RepositoryCommunication {
