@@ -1,0 +1,162 @@
+# README claim -> wiring + tests ledger, checked by arch-qube rule `readme-claims` (#23).
+# Format: ~/Documents/projects/arcana-arch-qube docs/readme-claims.md
+version: 1
+claims:
+  - id: di-tokens
+    readme: "Type-safe Symbols for each dependency"
+    wired:
+      - symbol: TOKENS
+        from: src/di/container.ts
+    tests:
+      - tests/unit/di/container.test.ts
+      - should have unique symbols for each token
+  - id: di-inject
+    readme: "Constructor injection with `@inject` decorator"
+    wired:
+      - symbol: AuthServiceImpl
+        from: src/di/container.ts
+    tests:
+      - tests/unit/di/container-coverage.test.ts
+      - should allow binding and resolving dependencies
+  - id: di-injectable
+    readme: "`@injectable` for all services and repositories"
+    wired:
+      - symbol: UserRepositoryImpl
+        from: src/di/container.ts
+    tests:
+      - tests/unit/services/auth.service.test.ts
+  - id: di-singleton
+    readme: "Singleton scope by default"
+    wired:
+      - symbol: container
+        from: src/di/index.ts
+    tests:
+      - should support singleton scope
+  - id: di-env-bindings
+    readme: "Different bindings for Direct/HTTP/gRPC"
+    wired:
+      - symbol: GRPCServiceCommunicationImpl
+        from: src/di/container.ts
+      - HTTPServiceCommunicationImpl
+    tests:
+      - tests/unit/communication/direct.impl.test.ts
+      - tests/unit/communication/http.impl.test.ts
+      - tests/unit/communication/grpc.impl.test.ts
+  - id: event-idempotency
+    readme: "Duplicate event prevention via UUID"
+    wired:
+      - EventStore
+    tests:
+      - tests/unit/events/event-store.test.ts
+      - should use Redis for idempotency when available
+  - id: event-audit
+    readme: "Persistent event history"
+    wired:
+      - EventStore
+    tests:
+      - tests/unit/events/handlers.test.ts
+      - Audit Handler
+  - id: event-security-metrics
+    readme: "Rate limit tracking"
+    wired:
+      - EventStore
+    tests:
+      - should track rate limit violations
+      - should track different IPs separately
+  - id: event-pubsub
+    readme: "Multi-instance event distribution"
+    wired:
+      - EventStore
+    tests:
+      - EventStore
+  - id: event-schema
+    readme: "Zod validation on publish"
+    wired:
+      - UserRegisteredSchema
+    tests:
+      - tests/unit/events/event-bus.test.ts
+  - id: event-versioning
+    readme: "Schema evolution support"
+    wired:
+      - EVENT_VERSIONS
+    tests:
+      - tests/unit/events/event-bus.test.ts
+  - id: event-di
+    readme: "InversifyJS injectable"
+    wired:
+      - EventBus
+    tests:
+      - tests/unit/events/events-index.test.ts
+  - id: event-dlq
+    readme: "Failed event recovery"
+    wired:
+      - EventBus
+    tests:
+      - should replay events from DLQ
+  - id: deploy-modes
+    readme: "Medium Scale (private network only)"
+    wired:
+      - GRPCServiceCommunicationImpl
+      - GRPCRepositoryCommunicationImpl
+    tests:
+      - tests/unit/grpc/grpc-server.test.ts
+      - repository server answers GetById from the bound user repository
+  - id: deploy-monolithic
+    readme: "Development, Small Apps"
+    wired:
+      - DirectServiceCommunicationImpl
+    tests:
+      - tests/unit/communication/direct.impl.test.ts
+  - id: deploy-k8s
+    readme: "Validated on a kind cluster in CI"
+    wired:
+      - GRPCServiceCommunicationImpl
+    tests:
+      - deployment/kubernetes/ci/kind-ci-grpc.yaml
+  - id: jwt
+    readme: "JWT (HS256) with access/refresh tokens"
+    wired:
+      - symbol: tokenRequired
+    tests:
+      - tests/unit/middleware/auth.middleware.test.ts
+      - should login with username
+  - id: bcrypt
+    readme: "bcrypt with 12 salt rounds"
+    wired:
+      - AuthServiceImpl
+    tests:
+      - should throw AuthenticationError for wrong password
+  - id: rbac
+    readme: "Role-based (ADMIN, USER)"
+    wired:
+      - roleRequired
+    tests:
+      - roleRequired
+  - id: zod-validation
+    readme: "Zod schemas on all inputs"
+    wired:
+      - validateSchema
+    tests:
+      - tests/unit/middleware/validation.middleware.test.ts
+  - id: helmet
+    readme: "Helmet.js security headers"
+    wired:
+      - apiRateLimiter
+    tests:
+      - tests/unit/app.test.ts
+      - sends Helmet security headers
+  - id: rate-limit
+    readme: "100 req/hour global, 5/15min auth"
+    wired:
+      - authRateLimiter
+      - apiRateLimiter
+    tests:
+      - tests/unit/middleware/rate-limit.middleware.test.ts
+  - id: cors
+    readme: "Configurable allowed origins"
+    wired:
+      - corsOrigins
+    tests:
+      - tests/unit/app.test.ts
+      - allows only configured CORS origins
+      - should parse CORS_ORIGINS from environment
