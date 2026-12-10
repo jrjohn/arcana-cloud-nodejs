@@ -10,7 +10,8 @@ import {
   AuthResult
 } from '../interfaces.js';
 import { UserPublic, CreateUserData, UpdateUserData, UserStatus, UserRole } from '../../models/user.model.js';
-import { TokenPair, OAuthToken } from '../../models/oauth-token.model.js';
+import { TokenPair, OAuthTokenInfo } from '../../models/oauth-token.model.js';
+import { interLayerAuthInterceptor, loadInterLayerSecret } from '../../grpc/inter-layer-auth.js';
 import { PaginatedResult } from '../../repositories/user.repository.interface.js';
 
 @injectable()
@@ -18,7 +19,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
   private readonly clients: grpc.Client[];
   private currentIndex = 0;
 
-  constructor(urls: string[]) {
+  constructor(urls: string[], secret: string = loadInterLayerSecret()) {
     const packageDefinition = protoLoader.loadSync(
       './src/grpc/protos/user_service.proto',
       {
@@ -34,7 +35,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     const UserService = (protoDescriptor.arcana as Record<string, unknown>).UserService as grpc.ServiceClientConstructor;
 
     this.clients = urls.map(url =>
-      new UserService(url, grpc.credentials.createInsecure())
+      new UserService(url, grpc.credentials.createInsecure(), { interceptors: [interLayerAuthInterceptor(secret)] })
     );
   }
 
@@ -254,12 +255,12 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     });
   }
 
-  async getUserTokens(userId: number): Promise<OAuthToken[]> {
+  async getUserTokens(userId: number): Promise<OAuthTokenInfo[]> {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.GetUserTokens({ user_id: userId }, (error: Error | null, response: Record<string, unknown>) => {
         if (error) reject(error);
-        else resolve(response.tokens as OAuthToken[]);
+        else resolve(response.tokens as OAuthTokenInfo[]);
       });
     });
   }
@@ -270,7 +271,7 @@ export class GRPCRepositoryCommunicationImpl implements RepositoryCommunication 
   private readonly clients: grpc.Client[];
   private currentIndex = 0;
 
-  constructor(urls: string[]) {
+  constructor(urls: string[], secret: string = loadInterLayerSecret()) {
     const packageDefinition = protoLoader.loadSync(
       './src/grpc/protos/repository_service.proto',
       {
@@ -286,7 +287,7 @@ export class GRPCRepositoryCommunicationImpl implements RepositoryCommunication 
     const RepositoryService = (protoDescriptor.arcana as Record<string, unknown>).RepositoryService as grpc.ServiceClientConstructor;
 
     this.clients = urls.map(url =>
-      new RepositoryService(url, grpc.credentials.createInsecure())
+      new RepositoryService(url, grpc.credentials.createInsecure(), { interceptors: [interLayerAuthInterceptor(secret)] })
     );
   }
 

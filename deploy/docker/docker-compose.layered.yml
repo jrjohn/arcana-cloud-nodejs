@@ -13,6 +13,7 @@ services:
       - COMMUNICATION_PROTOCOL=grpc
       - SERVICE_URLS=service:50051
       - JWT_SECRET=${JWT_SECRET:-dev-secret-key-min-32-characters-for-development!}
+      - GRPC_SHARED_SECRET=${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>= 32 chars)}
     depends_on:
       - service
     restart: unless-stopped
@@ -21,8 +22,9 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.service
-    ports:
-      - "50051:50051"
+    # gRPC is internal only: reachable by the controller on the compose network, never published to the host.
+    expose:
+      - "50051"
     environment:
       - PORT=50051
       - DEPLOYMENT_MODE=layered
@@ -31,6 +33,7 @@ services:
       - REPOSITORY_URLS=repository:50052
       - DATABASE_URL=mysql://arcana:arcana_pass@db:3306/arcana_cloud
       - JWT_SECRET=${JWT_SECRET:-dev-secret-key-min-32-characters-for-development!}
+      - GRPC_SHARED_SECRET=${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>= 32 chars)}
     depends_on:
       - repository
       - db
@@ -40,14 +43,16 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.repository
-    ports:
-      - "50052:50052"
+    # gRPC is internal only: reachable by the service layer on the compose network, never published to the host.
+    expose:
+      - "50052"
     environment:
       - PORT=50052
       - DEPLOYMENT_MODE=layered
       - DEPLOYMENT_LAYER=repository
       - DATABASE_URL=mysql://arcana:arcana_pass@db:3306/arcana_cloud
       - JWT_SECRET=${JWT_SECRET:-dev-secret-key-min-32-characters-for-development!}
+      - GRPC_SHARED_SECRET=${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>= 32 chars)}
     depends_on:
       db:
         condition: service_healthy

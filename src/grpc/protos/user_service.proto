@@ -142,8 +142,8 @@ message GetUserTokensRequest {
 message OAuthToken {
   int32 id = 1;
   int32 user_id = 2;
-  string access_token = 3;
-  string refresh_token = 4;
+  reserved 3, 4;
+  reserved "access_token", "refresh_token";
   string token_type = 5;
   string expires_at = 6;
   string client_name = 7;

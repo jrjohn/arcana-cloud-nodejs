@@ -9,7 +9,7 @@ import {
   AuthResult
 } from '../interfaces.js';
 import { UserPublic, CreateUserData, UpdateUserData, UserStatus } from '../../models/user.model.js';
-import { TokenPair, OAuthToken } from '../../models/oauth-token.model.js';
+import { TokenPair, OAuthTokenInfo } from '../../models/oauth-token.model.js';
 import { PaginatedResult } from '../../repositories/user.repository.interface.js';
 import { delay } from '../../utils/helpers.js';
 import { callerHeaders } from '../request-context.js';
@@ -168,7 +168,7 @@ export class HTTPServiceCommunicationImpl implements ServiceCommunication {
     });
   }
 
-  async getUserTokens(userId: number): Promise<OAuthToken[]> {
+  async getUserTokens(userId: number): Promise<OAuthTokenInfo[]> {
     return this.executeWithRetry(async (client) => {
       const response = await client.get(`/api/v1/auth/tokens/${userId}`, { headers: callerHeaders() });
       return response.data.data;
