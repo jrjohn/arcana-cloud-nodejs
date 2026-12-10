@@ -25,6 +25,7 @@ vi.mock('../../../src/di/index.js', () => ({
 
 import { startRepositoryGRPCServer, startServiceGRPCServer } from '../../../src/grpc/grpc-server.js';
 
+const SECRET = 'unit-test-inter-layer-secret-0123456789abcdef';
 const OPTS = { keepCase: true, longs: String, enums: String, defaults: true, oneofs: true };
 const REPO_PORT = 56000 + Math.floor(Math.random() * 1000);
 const SVC_PORT = REPO_PORT + 1000;
@@ -38,7 +39,9 @@ function call<T>(c: any, method: string, req: object): Promise<T> {
   return new Promise((resolve, reject) => {
     c.waitForReady(Date.now() + 5000, (readyErr?: Error) => {
       if (readyErr) return reject(readyErr);
-      c[method](req, (err: Error | null, res: T) => (err ? reject(err) : resolve(res)));
+      const md = new grpc.Metadata();
+      md.set('x-internal-auth', SECRET);
+      c[method](req, md, (err: Error | null, res: T) => (err ? reject(err) : resolve(res)));
     });
   });
 }
@@ -47,14 +50,19 @@ describe('layered gRPC servers', () => {
   let repoServer: grpc.Server;
   let svcServer: grpc.Server;
 
+  const prevSecret = process.env.GRPC_SHARED_SECRET;
+
   beforeAll(() => {
+    process.env.GRPC_SHARED_SECRET = SECRET;
     repoServer = startRepositoryGRPCServer(REPO_PORT);
     svcServer = startServiceGRPCServer(SVC_PORT);
   });
 
   afterAll(() => {
-    repoServer.forceShutdown();
-    svcServer.forceShutdown();
+    repoServer?.forceShutdown();
+    svcServer?.forceShutdown();
+    if (prevSecret === undefined) delete process.env.GRPC_SHARED_SECRET;
+    else process.env.GRPC_SHARED_SECRET = prevSecret;
   });
 
   it('repository server answers GetById from the bound user repository', async () => {
