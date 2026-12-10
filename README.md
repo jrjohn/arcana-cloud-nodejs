@@ -1,16 +1,12 @@
 
 # Arcana Cloud Node.js: Enterprise TypeScript Microservices Platform
 
-![Architecture Rating](.github/badges/architecture-rating-9-5-10-brightgreen-3ab67bd0.svg)
 ![Node.js](.github/badges/node-js-22-339933-8ac3a285.svg)
 ![TypeScript](.github/badges/typescript-6-0-3-3178c6-cea4c816.svg)
 ![Express](.github/badges/express-5-3-0-000000-f573fa63.svg)
 ![gRPC](.github/badges/grpc-1-14-7-4285f4-bcfa5f88.svg)
 ![InversifyJS](.github/badges/inversifyjs-8-3-1-ff6b6b-60cc2ffe.svg)
-![architecture](.github/badges/architecture-microservices-blue-bbd63a48.svg)
-![tests](.github/badges/tests-694-passing-brightgreen-a857fb6e.svg)
 ![Events](.github/badges/events-domain-events-9b59b6-e4770ddd.svg)
-![coverage](.github/badges/coverage-87-0-brightgreen-d69c2eba.svg)
 ![code style](.github/badges/code-style-eslint-4b32c3-b90f756b.svg)
 ![license](.github/badges/license-mit-green-ea4c54b5.svg)
 
@@ -28,7 +24,7 @@
 </p>
 <!-- arch-rank END -->
 
-Enterprise-grade cloud platform with **gRPC-first architecture** (1.80x faster than HTTP REST), **InversifyJS dependency injection**, **event-driven architecture** with domain events, supporting dual-protocol communication and three flexible deployment modes (Monolithic, Layered, Microservices).
+TypeScript cloud platform template with **InversifyJS dependency injection**, **domain events**, and a Controller → Service → Repository layering that runs in one process or as three containers talking gRPC or HTTP. Every item in the feature tables below is wired into the running server and covered by tests; the machine-checked mapping is [`docs/readme-claims.yaml`](docs/readme-claims.yaml) (arch-qube rule `readme-claims`).
 
 ## Start here
 
@@ -43,9 +39,15 @@ Enterprise-grade cloud platform with **gRPC-first architecture** (1.80x faster t
 
 ## Overview
 
-Production-ready cloud platform built on **Node.js 22+** and **TypeScript 6.x** featuring **gRPC-first architecture** with dual-protocol support and **InversifyJS** for type-safe dependency injection. The system achieves **1.80x average speedup** with gRPC delivering up to **2.32x faster read operations** compared to HTTP REST in layered deployments.
+Built on **Node.js 22+** and **TypeScript 6.x** with dual-protocol layer communication and
+**InversifyJS** for type-safe dependency injection.
 
-> **Sister Project**: [Arcana Cloud Python](https://github.com/jrjohn/arcana-cloud-python) - Flask/gRPC implementation with 2.78x performance gains
+Earlier versions of this README published throughput / latency figures, gRPC speed-ups
+("1.80x", "2.32x"), test counts and a self-assigned "9.5/10" rating with no reproducible
+measurement behind them; they were removed on 2026-12-10. The benchmark harness is still in
+`tests/benchmark/` if you want to measure on your own hardware.
+
+> **Sister Project**: [Arcana Cloud Python](https://github.com/jrjohn/arcana-cloud-python) - Flask/gRPC implementation
 
 ---
 
@@ -386,13 +388,12 @@ graph TB
         L_CTRL -->|gRPC| L_SVC -->|gRPC| L_REPO --> L_DB
     end
 
-    subgraph "Kubernetes"
-        K_ING[Ingress]
-        K_CTRL["Controller x3"]
-        K_SVC["Service x3"]
-        K_REPO["Repository x2"]
-        K_DB[("MySQL HA")]
-        K_ING --> K_CTRL -->|gRPC| K_SVC -->|gRPC| K_REPO --> K_DB
+    subgraph "Kubernetes (kind, CI)"
+        K_CTRL["Controller"]
+        K_SVC["Service"]
+        K_REPO["Repository"]
+        K_DB[(MySQL)]
+        K_CTRL -->|gRPC| K_SVC -->|gRPC| K_REPO --> K_DB
     end
 
     style M_ALL fill:#339933,color:#fff
@@ -409,82 +410,31 @@ graph TB
 | Mode | Containers | Protocol | Scaling | Use Case |
 |------|------------|----------|---------|----------|
 | **Monolithic** | 1 | Direct | Vertical | Development, Small Apps |
-| **Layered** | 3 | gRPC | Per-layer | Production, Medium Scale |
-| **Kubernetes** | N | gRPC + Mesh | Horizontal | Enterprise, High Availability |
+| **Layered** | 3 | gRPC or HTTP | Per-layer | Medium Scale (private network only) |
+| **Kubernetes** | 3 layer Deployments | gRPC | Per-layer | Validated on a kind cluster in CI (`deployment/kubernetes/ci/kind-ci-grpc.yaml`); no production HA manifests or service mesh are provided |
 
----
-
-## Performance Benchmarks
-
-### Throughput by Deployment Mode
-
-```mermaid
-xychart-beta
-    title "Throughput Comparison (ops/sec)"
-    x-axis [Direct, "Layered gRPC", "Layered HTTP", "K8s gRPC", "K8s HTTP"]
-    y-axis "Operations per Second" 0 --> 2000
-    bar [1904, 906, 502, 302, 217]
-```
-
-### Latency by Deployment Mode
-
-```mermaid
-xychart-beta
-    title "Average Latency (ms) - Lower is Better"
-    x-axis [Direct, "Layered gRPC", "Layered HTTP", "K8s gRPC", "K8s HTTP"]
-    y-axis "Latency (ms)" 0 --> 5
-    bar [1.21, 1.66, 2.27, 3.42, 4.75]
-```
-
-### gRPC vs HTTP Performance
-
-```mermaid
-pie showData
-    title "gRPC Advantage over HTTP"
-    "gRPC Faster (Layered)" : 80.4
-    "HTTP Baseline" : 19.6
-```
-
-### Detailed Results (Real MySQL, 150 iterations)
-
-| Mode | Avg Throughput | Avg Latency | vs Direct |
-|------|----------------|-------------|-----------|
-| **Direct (Monolithic)** | 1,904 ops/s | 1.21ms | baseline |
-| **Layered gRPC** | 906 ops/s | 1.66ms | -52.4% |
-| **Layered HTTP** | 502 ops/s | 2.27ms | -73.6% |
-| **K8s gRPC** | 302 ops/s | 3.42ms | -84.1% |
-| **K8s HTTP** | 217 ops/s | 4.75ms | -88.6% |
-
-### Operation Breakdown
-
-| Operation | Direct | Layered gRPC | Layered HTTP | gRPC Speedup |
-|-----------|--------|--------------|--------------|--------------|
-| **Create User** | 589 ops/s | 480 ops/s | 366 ops/s | 1.31x |
-| **Get User** | 4,539 ops/s | 1,808 ops/s | 781 ops/s | 2.32x |
-| **Update User** | 584 ops/s | 429 ops/s | 359 ops/s | 1.19x |
+The layer-to-layer gRPC/HTTP endpoints do not authenticate the caller: keep the service and
+repository ports on a private network.
 
 ---
 
 ## Testing
 
-### Test Suite Overview
-
-```mermaid
-pie showData
-    title "Test Distribution (538 Total)"
-    "Unit Tests" : 478
-    "Integration Tests" : 60
-```
-
 ### Test Results
 
-| Category | Tests | Status |
-|----------|-------|--------|
-| **Unit Tests** | 478 | ✅ Passing |
-| **Integration Tests** | 60 | ✅ Passing |
-| **Event System Tests** | 32 | ✅ Passing |
-| **DI Container Tests** | 8 | ✅ Passing |
-| **Total** | **538** | **100%** |
+Measured 2026-12-10 with the CI command (`docker compose -f docker-compose.test.yml run test`,
+i.e. `vitest run --coverage`):
+
+| Measure | Result |
+|---|---|
+| Test files | 45 passed |
+| Tests | 712 passed |
+| Line coverage (`src/`) | 89.8% |
+| Branch coverage | 80.6% |
+
+`tests/database/` (real MySQL, `npm run test:db`) is not part of this run.
+
+Jenkins additionally runs Layered HTTP, Layered gRPC and kind-cluster gRPC integration stages.
 
 ### Running Tests
 
@@ -794,7 +744,7 @@ npm run dev
 # Monolithic (development)
 npm run docker:dev
 
-# Layered (gRPC - production)
+# Layered (gRPC)
 npm run docker:layered
 
 # Run benchmarks
@@ -877,7 +827,6 @@ graph TB
         RBAC["Role-Based Access"]
         ADMIN["ADMIN"]
         USER["USER"]
-        GUEST["GUEST"]
     end
 
     subgraph Protection
@@ -892,7 +841,6 @@ graph TB
     BCRYPT --> JWT
     RBAC --> ADMIN
     RBAC --> USER
-    RBAC --> GUEST
     HELMET --> RBAC
     CORS --> RBAC
     RATE --> RBAC
@@ -909,57 +857,11 @@ graph TB
 |---------|----------------|
 | Authentication | JWT (HS256) with access/refresh tokens |
 | Password | bcrypt with 12 salt rounds |
-| Authorization | Role-based (ADMIN, USER, GUEST) |
+| Authorization | Role-based (ADMIN, USER); admin-only routes via `roleRequired` |
 | Validation | Zod schemas on all inputs |
 | Headers | Helmet.js security headers |
 | Rate Limiting | 100 req/hour global, 5/15min auth |
 | CORS | Configurable allowed origins |
-
----
-
-## Comparison: Node.js vs Python
-
-```mermaid
-graph LR
-    subgraph "Node.js Implementation"
-        N_RT["Node.js 22+"]
-        N_FW["Express.js 5.x"]
-        N_DI["InversifyJS"]
-        N_ORM["Prisma 7.x"]
-        N_VAL["Zod"]
-        N_GRPC["grpc-js"]
-    end
-
-    subgraph "Python Implementation"
-        P_RT["Python 3.14"]
-        P_FW["Flask 3.1.2"]
-        P_DI["dependency-injector"]
-        P_ORM["SQLAlchemy 2.0"]
-        P_VAL["Marshmallow"]
-        P_GRPC["grpcio"]
-    end
-
-    N_RT -.-> P_RT
-    N_FW -.-> P_FW
-    N_DI -.-> P_DI
-    N_ORM -.-> P_ORM
-
-    style N_RT fill:#339933,color:#fff
-    style P_RT fill:#3776AB,color:#fff
-    style N_DI fill:#FF6B6B,color:#fff
-```
-
-| Feature | Node.js | Python |
-|---------|---------|--------|
-| **Runtime** | Node.js 22+ | Python 3.14 |
-| **Framework** | Express.js 5.x | Flask 3.1.2 |
-| **DI** | InversifyJS 8.x | dependency-injector |
-| **ORM** | Prisma 7.x | SQLAlchemy 2.0 |
-| **Validation** | Zod | Marshmallow |
-| **gRPC Library** | @grpc/grpc-js | grpcio |
-| **Job Queue** | BullMQ | Celery/RQ |
-| **Type System** | TypeScript | Type Hints + mypy |
-| **gRPC Speedup** | 1.80x avg | 2.78x avg |
 
 ---
 
@@ -993,7 +895,7 @@ graph TD
 
 ## License
 
-MIT License - See [LICENSE](LICENSE) for details.
+MIT License
 
 ---
 
@@ -1004,52 +906,3 @@ MIT License - See [LICENSE](LICENSE) for details.
 3. Commit changes (`git commit -m 'Add amazing feature'`)
 4. Push branch (`git push origin feature/amazing`)
 5. Open Pull Request
-
----
-
-## Architecture Rating
-
-### Overall Score: 9.5/10
-
-```mermaid
-xychart-beta
-    title "Architecture Quality Metrics"
-    x-axis ["Type Safety", "Testability", "Scalability", "Production Ready", "Code Org", "Extensibility", "Error Handling", "Documentation"]
-    y-axis "Score" 0 --> 10
-    bar [9.5, 9, 9, 9.5, 9, 9.5, 9, 9]
-```
-
-### Detailed Breakdown
-
-| Category | Score | Details |
-|----------|-------|---------|
-| **Type Safety** | 9.5/10 | Full TypeScript, Zod validation, typed events |
-| **Testability** | 9/10 | 538 tests, DI integration, mockable components |
-| **Scalability** | 9/10 | Redis pub/sub, multi-instance, horizontal scaling |
-| **Production Readiness** | 9.5/10 | Idempotency, persistent audit, dead letter queue |
-| **Code Organization** | 9/10 | Clean architecture, clear separation |
-| **Extensibility** | 9.5/10 | Plugin handlers, middleware, DI |
-| **Error Handling** | 9/10 | Validation errors, DLQ, graceful fallbacks |
-| **Documentation** | 9/10 | Mermaid diagrams, API docs, examples |
-
-### Comparison with Industry Standards
-
-| System | Rating | Use Case |
-|--------|--------|----------|
-| Kafka + Schema Registry | 10/10 | Large-scale distributed systems |
-| **This Implementation** | **9.5/10** | **Monolithic to medium-scale microservices** |
-| NestJS CQRS Module | 8.5/10 | NestJS-specific projects |
-| Node.js EventEmitter | 7/10 | Simple in-process events, prototyping |
-
-### Key Strengths
-- Persistent audit logging (MySQL)
-- Redis-backed idempotency (24hr TTL)
-- Multi-instance coordination (pub/sub)
-- Schema validation (Zod)
-- Event versioning for evolution
-- InversifyJS DI integration
-- Comprehensive test coverage (538 tests)
-
----
-
-**Status**: Production-ready with **694 passing tests**, comprehensive documentation, InversifyJS dependency injection, production-grade event-driven architecture (idempotency, persistence, pub/sub), and enterprise-grade security controls.
