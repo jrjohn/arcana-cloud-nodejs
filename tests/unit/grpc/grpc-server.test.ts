@@ -24,6 +24,11 @@ vi.mock('../../../src/di/index.js', () => ({
 }));
 
 import { startRepositoryGRPCServer, startServiceGRPCServer } from '../../../src/grpc/grpc-server.js';
+import { interLayerAuthInterceptor } from '../../../src/grpc/inter-layer-auth.js';
+
+// Layered servers refuse to start without GRPC_SHARED_SECRET (no default by design);
+// this suite supplies a fixed test-only value and restores the env afterwards.
+const SECRET = 'unit-test-grpc-server-secret-0123456789abcdef';
 
 const OPTS = { keepCase: true, longs: String, enums: String, defaults: true, oneofs: true };
 const REPO_PORT = 56000 + Math.floor(Math.random() * 1000);
@@ -31,7 +36,9 @@ const SVC_PORT = REPO_PORT + 1000;
 
 function client(protoFile: string, service: string, port: number): any {
   const pkg = grpc.loadPackageDefinition(protoLoader.loadSync(protoFile, OPTS)) as any;
-  return new pkg.arcana[service](`127.0.0.1:${port}`, grpc.credentials.createInsecure());
+  return new pkg.arcana[service](`127.0.0.1:${port}`, grpc.credentials.createInsecure(), {
+    interceptors: [interLayerAuthInterceptor(SECRET)],
+  });
 }
 
 function call<T>(c: any, method: string, req: object): Promise<T> {
@@ -44,17 +51,21 @@ function call<T>(c: any, method: string, req: object): Promise<T> {
 }
 
 describe('layered gRPC servers', () => {
-  let repoServer: grpc.Server;
-  let svcServer: grpc.Server;
+  let repoServer: grpc.Server | undefined;
+  let svcServer: grpc.Server | undefined;
+  const prevSecret = process.env.GRPC_SHARED_SECRET;
 
   beforeAll(() => {
+    process.env.GRPC_SHARED_SECRET = SECRET;
     repoServer = startRepositoryGRPCServer(REPO_PORT);
     svcServer = startServiceGRPCServer(SVC_PORT);
   });
 
   afterAll(() => {
-    repoServer.forceShutdown();
-    svcServer.forceShutdown();
+    repoServer?.forceShutdown();
+    svcServer?.forceShutdown();
+    if (prevSecret === undefined) delete process.env.GRPC_SHARED_SECRET;
+    else process.env.GRPC_SHARED_SECRET = prevSecret;
   });
 
   it('repository server answers GetById from the bound user repository', async () => {
