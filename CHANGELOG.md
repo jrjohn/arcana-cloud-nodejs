@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.16](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.15...v1.5.16) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** update dependency express-rate-limit to v8.7.6 ([#342](https://github.com/jrjohn/arcana-cloud-nodejs/issues/342)) ([49053a3](https://github.com/jrjohn/arcana-cloud-nodejs/commit/49053a3d8177dcb75a8cb7727d5e231011dacd2b))
+* **security:** 強化層間 gRPC 存取控制 ([#339](https://github.com/jrjohn/arcana-cloud-nodejs/issues/339)) ([14332d4](https://github.com/jrjohn/arcana-cloud-nodejs/commit/14332d40cabc27fc55e7f64c383eff3526cb143c))
+
 ## [1.5.15](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.14...v1.5.15) (2026-12-09)
 
 
