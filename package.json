@@ -1,6 +1,6 @@
 {
   "name": "arcana-cloud-nodejs",
-  "version": "1.5.17",
+  "version": "1.5.18",
   "license": "MIT",
   "description": "Enterprise Node.js cloud application with Clean Architecture",
   "main": "src/index.ts",
