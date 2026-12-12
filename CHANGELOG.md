@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.17](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.16...v1.5.17) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @types/node to v26.6.12 ([#345](https://github.com/jrjohn/arcana-cloud-nodejs/issues/345)) ([54df75a](https://github.com/jrjohn/arcana-cloud-nodejs/commit/54df75a235a28338088e7e86af25829a9eaf2d60))
+
 ## [1.5.16](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.15...v1.5.16) (2026-12-11)
 
 
