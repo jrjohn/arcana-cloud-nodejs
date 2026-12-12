@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.18](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.17...v1.5.18) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update dependency eslint to v10.17.0 ([#347](https://github.com/jrjohn/arcana-cloud-nodejs/issues/347)) ([fc5f9cd](https://github.com/jrjohn/arcana-cloud-nodejs/commit/fc5f9cd63b60f14b0024ec9a2365837b583b77bb))
+
 ## [1.5.17](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.16...v1.5.17) (2026-12-12)
 
 
