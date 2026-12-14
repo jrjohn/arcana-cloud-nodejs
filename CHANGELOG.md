@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.19](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.18...v1.5.19) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** update dependency prettier to v3.10.3 ([#349](https://github.com/jrjohn/arcana-cloud-nodejs/issues/349)) ([c5f6991](https://github.com/jrjohn/arcana-cloud-nodejs/commit/c5f6991d7307aa994650bfec6640f9dd794b5339))
+* **deps:** update dependency vite to v8.4.3 ([#350](https://github.com/jrjohn/arcana-cloud-nodejs/issues/350)) ([bad20ca](https://github.com/jrjohn/arcana-cloud-nodejs/commit/bad20caa0340712c8a38a183f60b0b5c966374e8))
+
 ## [1.5.18](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.17...v1.5.18) (2026-12-12)
 
 
