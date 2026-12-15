@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.20](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.19...v1.5.20) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update dependency ioredis to v6.2.0 ([#352](https://github.com/jrjohn/arcana-cloud-nodejs/issues/352)) ([d5d5921](https://github.com/jrjohn/arcana-cloud-nodejs/commit/d5d59216fca4ceb50714a826baa604446bee823f))
+* **deps:** update typescript-eslint monorepo to v8.76.0 ([#353](https://github.com/jrjohn/arcana-cloud-nodejs/issues/353)) ([27754ec](https://github.com/jrjohn/arcana-cloud-nodejs/commit/27754ec6889efdfbf307261e2c5e2880af57b6d1))
+
 ## [1.5.19](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.18...v1.5.19) (2026-12-14)
 
 
