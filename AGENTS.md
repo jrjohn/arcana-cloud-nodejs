@@ -29,7 +29,8 @@ tells the next agent the rules exist.
 
 ## 2. Layers — where a file goes
 
-Naming trap: `src/repositories/` (plural) holds the **DAO** layer; `src/repository/`
+Naming: `src/dao/` holds the **DAO** layer (its files keep the `*.repository.interface.ts` /
+`*.repository.impl.ts` names); `src/repository/`
 (singular) holds the **repository** layer. Keep it that way — the DI tokens say which is
 which (`TOKENS.UserDao` vs `TOKENS.UserRepository`).
 
@@ -40,7 +41,7 @@ which (`TOKENS.UserDao` vs `TOKENS.UserRepository`).
 | Communication | `src/communication/interfaces.ts` + `impl/{direct,http,grpc}.impl.ts`, `factory.ts`; `src/grpc/grpc-server.ts`, `src/grpc/protos/` | deployment-mode bridge (monolithic / layered / microservices) used by the User and Auth controllers | service and repository interfaces, models |
 | Service | interface `src/services/<x>.service.interface.ts`; impl `src/services/impl/<x>.service.impl.ts` | business rules, validation, events | repository interfaces (`src/repository/`), models, events, utils |
 | Repository | interface `src/repository/<x>.repository.ts` (extends `base.repository.ts`); impl `src/repository/impl/<x>.repository.impl.ts` | domain data access, coordinates DAOs | DAO interfaces, models |
-| DAO | contract `src/repositories/<x>.repository.interface.ts` (re-exported as `src/dao/<x>.dao.ts`); Prisma impl `src/repositories/impl/<x>.repository.impl.ts`; schema `prisma/schema.prisma` | one Prisma model per impl | `PrismaClient`, models |
+| DAO | contract `src/dao/<x>.repository.interface.ts`; Prisma impl `src/dao/impl/<x>.repository.impl.ts`; schema `prisma/schema.prisma` | one Prisma model per impl | `PrismaClient`, models |
 | Model | `src/models/<x>.model.ts` | entity interfaces, enums, `Create…Data` / `Update…Data`, public views (`UserPublic`) | nothing in `src/` |
 | Cross-cutting | `src/events/`, `src/tasks/`, `src/utils/`, `src/types/`, `src/config.ts` | event bus/store, BullMQ jobs, logger/exceptions/responses, env config | models, utils |
 
@@ -55,7 +56,7 @@ does with `UserPublic`). `src/container.ts` is a deprecated re-export shim — d
 |---|---|---|
 | R1 | Every service, repository and DAO is an interface implemented by an `@injectable()` `XServiceImpl` / `XRepositoryImpl` class in an `impl/` directory next to it, with `@inject(TOKENS.X)` constructor parameters typed as the interface. | arch-qube "Interface/Impl Colocation", "Implementation Naming Convention" |
 | R2 | Only `src/di/container.ts` imports a concrete `*Impl` class or anything from an `impl/` directory. Everyone else depends on the interface and resolves by `TOKENS`. `export … from` re-exports in `index.ts` and tests are the only other allowed mentions. | arch-qube "Only DI Container Imports Impl"; pre-commit hook |
-| R3 | Controllers call services (or `ServiceCommunication`) only; services call repositories only; only DAOs (`src/repositories/impl/`) touch `PrismaClient`. Transactions live in services. | arch-qube "Backend Layer Chain", "Controller Cannot Use DAO", "Service Cannot Access DB Directly", "Repository Cannot Call Service", "Transaction at Service Layer Only", "Layer Direction Enforcement" |
+| R3 | Controllers call services (or `ServiceCommunication`) only; services call repositories only; only DAOs (`src/dao/impl/`) touch `PrismaClient`. Transactions live in services. | arch-qube "Backend Layer Chain", "Controller Cannot Use DAO", "Service Cannot Access DB Directly", "Repository Cannot Call Service", "Transaction at Service Layer Only", "Layer Direction Enforcement" |
 | R4 | A route handler only extracts, delegates and wraps; validation is a zod schema via `validateSchema`, errors go to `next(error)` as `APIException` subclasses from `src/utils/exceptions.ts`. | arch-qube "No Business Logic in Boundary" |
 | R5 | Every new binding gets a symbol in `src/di/tokens.ts` and is bound in **both** `createContainer()` and `resetContainer()` in `src/di/container.ts`. | `tests/unit/di/container*.test.ts`; `new-feature.sh` does it |
 | R6 | No new file directly under `src/` and none outside the layer directories of §2. | pre-commit hook |

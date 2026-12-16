@@ -10,7 +10,7 @@ import {
 } from '../interfaces.js';
 import { UserPublic, CreateUserData, UpdateUserData, UserStatus } from '../../models/user.model.js';
 import { TokenPair, OAuthTokenInfo } from '../../models/oauth-token.model.js';
-import { PaginatedResult } from '../../repositories/user.repository.interface.js';
+import { PaginatedResult } from '../../repository/user.repository.js';
 import { delay } from '../../utils/helpers.js';
 import { callerHeaders } from '../request-context.js';
 import { APIException } from '../../utils/exceptions.js';

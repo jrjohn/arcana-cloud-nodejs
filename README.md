@@ -668,7 +668,7 @@ arcana-cloud-nodejs/
 │   ├── controllers/              # HTTP request handlers
 │   ├── services/                 # Business logic layer
 │   │   └── implementations/      # @injectable service classes
-│   ├── repositories/             # Data access layer
+│   ├── dao/                      # Data access layer (DAO)
 │   │   └── implementations/      # @injectable repository classes
 │   ├── communication/            # Protocol abstraction (Direct/HTTP/gRPC)
 │   │   └── implementations/      # @injectable communication classes
@@ -695,7 +695,7 @@ arcana-cloud-nodejs/
 │   ├── unit/                     # Unit tests (478 tests)
 │   │   ├── di/                   # DI container tests
 │   │   ├── services/             # Service tests
-│   │   ├── repositories/         # Repository tests
+│   │   ├── repositories/         # DAO tests
 │   │   ├── communication/        # Communication tests
 │   │   ├── events/               # Event system tests (32 tests)
 │   │   └── middleware/           # Middleware tests

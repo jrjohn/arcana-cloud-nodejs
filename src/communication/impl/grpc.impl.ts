@@ -12,7 +12,7 @@ import {
 import { UserPublic, CreateUserData, UpdateUserData, UserStatus, UserRole } from '../../models/user.model.js';
 import { TokenPair, OAuthTokenInfo } from '../../models/oauth-token.model.js';
 import { interLayerAuthInterceptor, loadInterLayerSecret } from '../../grpc/inter-layer-auth.js';
-import { PaginatedResult } from '../../repositories/user.repository.interface.js';
+import { PaginatedResult } from '../../repository/user.repository.js';
 
 @injectable()
 export class GRPCServiceCommunicationImpl implements ServiceCommunication {

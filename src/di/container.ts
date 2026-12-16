@@ -12,10 +12,10 @@ import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { TOKENS } from './tokens.js';
 
 // Repositories
-import { IUserRepository } from '../repositories/user.repository.interface.js';
-import { IOAuthTokenRepository } from '../repositories/oauth-token.repository.interface.js';
-import { UserRepositoryImpl } from '../repositories/impl/user.repository.impl.js';
-import { OAuthTokenRepositoryImpl } from '../repositories/impl/oauth-token.repository.impl.js';
+import { IUserRepository } from '../dao/user.repository.interface.js';
+import { IOAuthTokenRepository } from '../dao/oauth-token.repository.interface.js';
+import { UserRepositoryImpl } from '../dao/impl/user.repository.impl.js';
+import { OAuthTokenRepositoryImpl } from '../dao/impl/oauth-token.repository.impl.js';
 
 // Repositories (abstraction layer)
 import { UserRepository } from '../repository/user.repository.js';
