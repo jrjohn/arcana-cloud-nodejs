@@ -4,7 +4,7 @@ import {
   UpdateUserData,
   UserStatus
 } from '../models/user.model.js';
-import { PaginatedResult, UserFilterParams } from '../repositories/user.repository.interface.js';
+import { PaginatedResult, UserFilterParams } from '../repository/user.repository.js';
 
 export interface IUserService {
   createUser(data: CreateUserData): Promise<UserPublic>;

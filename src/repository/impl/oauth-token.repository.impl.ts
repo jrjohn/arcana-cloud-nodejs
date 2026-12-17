@@ -6,7 +6,7 @@
  */
 import { injectable, inject } from 'inversify';
 import { OAuthTokenRepository } from '../oauth-token.repository.js';
-import { IOAuthTokenRepository } from '../../repositories/oauth-token.repository.interface.js';
+import { IOAuthTokenRepository } from '../../dao/oauth-token.repository.interface.js';
 import { OAuthToken, CreateTokenData } from '../../models/oauth-token.model.js';
 import { TOKENS } from '../../di/tokens.js';
 

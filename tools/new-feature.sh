@@ -2,8 +2,8 @@
 # Generate ONE vertical feature slice the way the template's User feature is built:
 #
 #   model (src/models) → Prisma model (prisma/schema.prisma)
-#   → DAO contract (src/repositories/<x>.repository.interface.ts, re-exported by src/dao/)
-#     + Prisma DAO impl (src/repositories/impl/)
+#   → DAO contract (src/dao/<x>.repository.interface.ts)
+#     + Prisma DAO impl (src/dao/impl/)
 #   → repository interface (src/repository/) + impl (src/repository/impl/)
 #   → service interface (src/services/) + impl (src/services/impl/)
 #   → zod schemas (src/schemas/) → Express controller (src/controllers/)
@@ -33,7 +33,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 for f in src/di/tokens.ts src/di/container.ts src/app.ts src/controllers/index.ts src/models/index.ts \
-         prisma/schema.prisma src/repository/base.repository.ts src/repositories/user.repository.interface.ts; do
+         prisma/schema.prisma src/repository/base.repository.ts src/dao/user.repository.interface.ts; do
     [ -f "$f" ] || { echo "new-feature: anchor file $f missing — template layout changed, slice NOT generated" >&2; exit 1; }
 done
 [ ! -e "src/services/${k}.service.interface.ts" ] || { echo "feature '$P' already exists (src/services/${k}.service.interface.ts)" >&2; exit 1; }
@@ -96,7 +96,7 @@ EOT
 echo "  ~ prisma/schema.prisma"
 
 # ---------------------------------------------------------------- DAO contract + Prisma impl
-render "src/repositories/${k}.repository.interface.ts" <<'EOT'
+render "src/dao/${k}.repository.interface.ts" <<'EOT'
 import { __P__, Create__P__Data, Update__P__Data } from '../models/__k__.model.js';
 import { PaginationParams, PaginatedResult } from './user.repository.interface.js';
 
@@ -110,14 +110,7 @@ export interface I__P__Repository {
   getCount(): Promise<number>;
 }
 EOT
-render "src/dao/${k}.dao.ts" <<'EOT'
-/**
- * __P__Dao — DAO layer interface for __c__ persistence.
- * The Prisma-backed implementation lives in repositories/impl/.
- */
-export type { I__P__Repository } from '../repositories/__k__.repository.interface.js';
-EOT
-render "src/repositories/impl/${k}.repository.impl.ts" <<'EOT'
+render "src/dao/impl/${k}.repository.impl.ts" <<'EOT'
 import { PrismaClient } from '@prisma/client';
 import { injectable, inject } from 'inversify';
 import { I__P__Repository } from '../__k__.repository.interface.js';
@@ -174,7 +167,7 @@ EOT
 render "src/repository/${k}.repository.ts" <<'EOT'
 import { BaseRepository } from './base.repository.js';
 import { __P__, Create__P__Data, Update__P__Data } from '../models/__k__.model.js';
-import { PaginationParams, PaginatedResult } from '../repositories/user.repository.interface.js';
+import { PaginationParams, PaginatedResult } from '../dao/user.repository.interface.js';
 
 /** Domain repository for __P__ (bound to TOKENS.__P__Repository, called by services). */
 export interface __P__Repository extends BaseRepository<__P__, number> {
@@ -186,8 +179,8 @@ EOT
 render "src/repository/impl/${k}.repository.impl.ts" <<'EOT'
 import { injectable, inject } from 'inversify';
 import { __P__Repository } from '../__k__.repository.js';
-import { I__P__Repository } from '../../repositories/__k__.repository.interface.js';
-import { PaginationParams, PaginatedResult } from '../../repositories/user.repository.interface.js';
+import { I__P__Repository } from '../../dao/__k__.repository.interface.js';
+import { PaginationParams, PaginatedResult } from '../../dao/user.repository.interface.js';
 import { __P__, Create__P__Data, Update__P__Data } from '../../models/__k__.model.js';
 import { TOKENS } from '../../di/tokens.js';
 
@@ -233,7 +226,7 @@ EOT
 # ---------------------------------------------------------------- service
 render "src/services/${k}.service.interface.ts" <<'EOT'
 import { __P__, Create__P__Data, Update__P__Data } from '../models/__k__.model.js';
-import { PaginationParams, PaginatedResult } from '../repositories/user.repository.interface.js';
+import { PaginationParams, PaginatedResult } from '../repository/user.repository.js';
 
 export interface I__P__Service {
   create__P__(data: Create__P__Data): Promise<__P__>;
@@ -247,7 +240,7 @@ render "src/services/impl/${k}.service.impl.ts" <<'EOT'
 import { injectable, inject } from 'inversify';
 import { I__P__Service } from '../__k__.service.interface.js';
 import { __P__Repository } from '../../repository/__k__.repository.js';
-import { PaginationParams, PaginatedResult } from '../../repositories/user.repository.interface.js';
+import { PaginationParams, PaginatedResult } from '../../repository/user.repository.js';
 import { __P__, Create__P__Data, Update__P__Data } from '../../models/__k__.model.js';
 import { NotFoundError } from '../../utils/exceptions.js';
 import { TOKENS } from '../../di/tokens.js';
@@ -404,8 +397,8 @@ insert_after src/di/tokens.ts "  AuthService: Symbol\\.for\\('AuthService'\\),\\
 "
 insert_after src/di/container.ts "import \\{ AuthServiceImpl \\} from '\\.\\./services/impl/auth\\.service\\.impl\\.js';\\n" "
 // ${P} feature (tools/new-feature.sh)
-import { I${P}Repository } from '../repositories/${k}.repository.interface.js';
-import { ${P}RepositoryImpl as ${P}DaoImpl } from '../repositories/impl/${k}.repository.impl.js';
+import { I${P}Repository } from '../dao/${k}.repository.interface.js';
+import { ${P}RepositoryImpl as ${P}DaoImpl } from '../dao/impl/${k}.repository.impl.js';
 import { ${P}Repository } from '../repository/${k}.repository.js';
 import { ${P}RepositoryImpl } from '../repository/impl/${k}.repository.impl.js';
 import { I${P}Service } from '../services/${k}.service.interface.js';
@@ -432,7 +425,7 @@ insert_after src/controllers/index.ts "export \\{ default as userController \\} 
 render "tests/unit/repositories/${k}.repository.test.ts" <<'EOT'
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { PrismaClient } from '@prisma/client';
-import { __P__RepositoryImpl } from '../../../src/repositories/impl/__k__.repository.impl.js';
+import { __P__RepositoryImpl } from '../../../src/dao/impl/__k__.repository.impl.js';
 
 const row = { id: 1, name: 'n', description: null, createdAt: new Date(), updatedAt: new Date() };
 const model = {
@@ -481,7 +474,7 @@ EOT
 render "tests/unit/repository/${k}.repository.impl.test.ts" <<'EOT'
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { __P__RepositoryImpl } from '../../../src/repository/impl/__k__.repository.impl.js';
-import { I__P__Repository } from '../../../src/repositories/__k__.repository.interface.js';
+import { I__P__Repository } from '../../../src/dao/__k__.repository.interface.js';
 
 const row = { id: 1, name: 'n', description: null, createdAt: new Date(), updatedAt: new Date() };
 const page = { items: [row], pagination: { page: 1, perPage: 10, total: 1, totalPages: 1 } };

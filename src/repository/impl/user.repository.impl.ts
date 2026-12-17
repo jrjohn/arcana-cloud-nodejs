@@ -8,7 +8,7 @@
  */
 import { injectable, inject } from 'inversify';
 import { UserRepository } from '../user.repository.js';
-import { IUserRepository, UserFilterParams, PaginatedResult } from '../../repositories/user.repository.interface.js';
+import { IUserRepository, UserFilterParams, PaginatedResult } from '../../dao/user.repository.interface.js';
 import { User, CreateUserData, UserStatus } from '../../models/user.model.js';
 import { TOKENS } from '../../di/tokens.js';
 

@@ -1,6 +1,6 @@
 import { UserPublic, CreateUserData, UpdateUserData, UserStatus } from '../models/user.model.js';
 import { TokenPair, OAuthTokenInfo } from '../models/oauth-token.model.js';
-import { PaginatedResult, UserFilterParams } from '../repositories/user.repository.interface.js';
+import { PaginatedResult, UserFilterParams } from '../repository/user.repository.js';
 
 export enum DeploymentMode {
   MONOLITHIC = 'monolithic',

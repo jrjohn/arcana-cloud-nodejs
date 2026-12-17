@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { UserRepositoryImpl } from '../../../src/repository/impl/user.repository.impl.js';
-import { IUserRepository } from '../../../src/repositories/user.repository.interface.js';
+import { IUserRepository } from '../../../src/dao/user.repository.interface.js';
 import { mockUser, createMockUsers, mockCreateUserData } from '../../fixtures.js';
 import { UserRole, UserStatus } from '../../../src/models/user.model.js';
 

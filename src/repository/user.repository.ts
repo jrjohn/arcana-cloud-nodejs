@@ -9,7 +9,7 @@ import { User, CreateUserData, UserStatus } from '../models/user.model.js';
 import {
   UserFilterParams,
   PaginatedResult
-} from '../repositories/user.repository.interface.js';
+} from '../dao/user.repository.interface.js';
 
 export interface UserRepository extends BaseRepository<User, number> {
   /**
@@ -53,3 +53,7 @@ export interface UserRepository extends BaseRepository<User, number> {
    */
   updateStatus(id: number, status: UserStatus): Promise<User>;
 }
+
+// Query/paging value types belong to the DAO contract; re-exported so services and the
+// communication layer depend on the repository layer only, never on the DAO directly.
+export type { UserFilterParams, PaginatedResult, PaginationParams } from '../dao/user.repository.interface.js';

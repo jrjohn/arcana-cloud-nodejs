@@ -2,7 +2,7 @@ import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
 import { logger } from '../utils/logger.js';
 import { resolve, TOKENS } from '../di/index.js';
-import type { IUserRepository } from '../repositories/user.repository.interface.js';
+import type { IUserRepository } from '../dao/user.repository.interface.js';
 import type { IAuthService } from '../services/auth.service.interface.js';
 import type { IUserService } from '../services/user.service.interface.js';
 import type { OAuthTokenInfo } from '../models/oauth-token.model.js';

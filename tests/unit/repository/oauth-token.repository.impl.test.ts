@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { OAuthTokenRepositoryImpl } from '../../../src/repository/impl/oauth-token.repository.impl.js';
-import { IOAuthTokenRepository } from '../../../src/repositories/oauth-token.repository.interface.js';
+import { IOAuthTokenRepository } from '../../../src/dao/oauth-token.repository.interface.js';
 import { mockOAuthToken } from '../../fixtures.js';
 
 describe('OAuthTokenRepositoryImpl (repository layer)', () => {
