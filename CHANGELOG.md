@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.22](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.21...v1.5.22) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.7.6 ([#360](https://github.com/jrjohn/arcana-cloud-nodejs/issues/360)) ([09136d7](https://github.com/jrjohn/arcana-cloud-nodejs/commit/09136d7582591a38bb601d7f0aa6f363167cbc3a))
+* **deps:** update dependency vite to v8.4.5 ([#361](https://github.com/jrjohn/arcana-cloud-nodejs/issues/361)) ([182fa9b](https://github.com/jrjohn/arcana-cloud-nodejs/commit/182fa9b06c0dc13d1c3fb469ef71b0ebde49776c))
+
 ## [1.5.21](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.20...v1.5.21) (2026-12-16)
 
 
