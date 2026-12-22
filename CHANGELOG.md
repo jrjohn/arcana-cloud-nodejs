@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.23](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.22...v1.5.23) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.7.7 ([#363](https://github.com/jrjohn/arcana-cloud-nodejs/issues/363)) ([f1327ab](https://github.com/jrjohn/arcana-cloud-nodejs/commit/f1327ab64c927db68705afc9c396502aa93c7079))
+* **deps:** update typescript-eslint monorepo to v8.77.0 ([#364](https://github.com/jrjohn/arcana-cloud-nodejs/issues/364)) ([271ffd4](https://github.com/jrjohn/arcana-cloud-nodejs/commit/271ffd47ded5d0acca3cf96a2350be23968c3a8d))
+
 ## [1.5.22](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.21...v1.5.22) (2026-12-21)
 
 
