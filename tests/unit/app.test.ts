@@ -10,7 +10,7 @@ import request from 'supertest';
 vi.hoisted(() => {
   process.env.NODE_ENV = 'testing';
   process.env.DATABASE_URL ??= 'mysql://test:test@localhost:3306/test';
-  process.env.JWT_SECRET ??= 'test-secret-key-at-least-32-characters-long!';
+  process.env.JWT_SECRET ??= 'unit-test-signing-value-0123456789';
 });
 
 vi.mock('../../src/di/index.js', () => ({

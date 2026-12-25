@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
+import { resolveSigningSecret } from './utils/signing-secret.js';
 
 dotenv.config();
 
@@ -36,6 +37,15 @@ const ConfigSchema = z.object({
   corsOrigins: z.array(z.string()).default(['http://localhost:3000'])
 });
 
+function loadSigningSecret(env: NodeJS.ProcessEnv): string {
+  try {
+    return resolveSigningSecret(env.JWT_SECRET, env.NODE_ENV);
+  } catch (error) {
+    console.error((error as Error).message);
+    process.exit(1);
+  }
+}
+
 function loadConfig() {
   const env = process.env;
 
@@ -46,7 +56,7 @@ function loadConfig() {
     databaseUrl: env.DATABASE_URL || 'mysql://localhost:3306/arcana_cloud',
     redisUrl: env.REDIS_URL,
     jwt: {
-      secret: env.JWT_SECRET || (env.NODE_ENV === 'production' ? undefined : 'dev-secret-key-min-32-characters!'),
+      secret: loadSigningSecret(env),
       accessExpiresIn: env.JWT_ACCESS_EXPIRES_IN || '1h',
       accessExpiresInSeconds: Number.parseInt(env.JWT_ACCESS_EXPIRES_IN_SECONDS || '3600'),
       refreshExpiresIn: env.JWT_REFRESH_EXPIRES_IN || '30d',
@@ -71,17 +81,6 @@ function loadConfig() {
     console.error('Configuration validation failed:');
     console.error(result.error.format());
     process.exit(1);
-  }
-
-  if (result.data.nodeEnv === 'production') {
-    if (!env.JWT_SECRET) {
-      console.error('JWT_SECRET must be set in production');
-      process.exit(1);
-    }
-    if (result.data.jwt.secret.length < 64) {
-      console.error('JWT_SECRET must be at least 64 characters in production');
-      process.exit(1);
-    }
   }
 
   return result.data;

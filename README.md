@@ -727,6 +727,7 @@ npm install
 
 # Setup environment
 cp .env.example .env
+echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env   # no default; the compose files read it too
 
 # Start database
 docker compose up -d db redis
@@ -777,10 +778,15 @@ SERVICE_URLS=localhost:50051           # Service layer gRPC
 REPOSITORY_URLS=localhost:50052        # Repository layer gRPC
 
 // Security
-JWT_SECRET=your-secret-min-32-chars    # JWT signing key
+JWT_SECRET=                            # JWT signing key, no default: openssl rand -hex 32
 JWT_ACCESS_EXPIRES_IN=1h               # Access token TTL
 JWT_REFRESH_EXPIRES_IN=30d             # Refresh token TTL
 ```
+
+The server does not start when `JWT_SECRET` is missing, shorter than 32 characters (64 with
+`NODE_ENV=production`) or an example value. Only with `NODE_ENV=development` or `testing` may it
+stay unset; the process then uses a random value, logs a warning, and sessions end at restart.
+Layered deployments run several processes, so they always need the same explicit value.
 
 ---
 

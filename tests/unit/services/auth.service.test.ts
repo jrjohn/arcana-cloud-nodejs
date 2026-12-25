@@ -13,7 +13,7 @@ vi.mock('jsonwebtoken');
 vi.mock('../../../src/config.js', () => ({
   config: {
     jwt: {
-      secret: 'test-secret-key-min-32-characters-for-testing!',
+      secret: 'unit-test-signing-value-0123456789',
       accessExpiresIn: '1h',
       accessExpiresInSeconds: 3600,
       refreshExpiresIn: '7d',

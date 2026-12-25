@@ -32,7 +32,7 @@ services:
     environment:
       - NODE_ENV=testing
       - DATABASE_URL=mysql://arcana_test:arcana_test_pass@mysql-test:3306/arcana_test
-      - JWT_SECRET=test-secret-key-min-32-characters-for-testing!
+      - JWT_SECRET=unit-test-signing-value-0123456789
       - REDIS_URL=redis://redis-test:6379
     depends_on:
       mysql-test:
