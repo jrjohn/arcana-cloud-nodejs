@@ -139,7 +139,7 @@ pipeline {
                 always {
                     sh '''
                         docker network disconnect arcana-ci-node-net $(hostname) 2>/dev/null || true
-                        NODE_IMAGE=placeholder docker compose -p arcana-ci-node-http \
+                        JWT_SECRET=placeholder NODE_IMAGE=placeholder docker compose -p arcana-ci-node-http \
                             -f deployment/layered/docker-compose-ci-http.yml \
                             down -v --remove-orphans 2>/dev/null || true
                     '''
@@ -180,7 +180,7 @@ pipeline {
                         echo "=== Repository container logs ==="
                         docker logs arcana-ci-node-grpc-repository 2>&1 | tail -30 || true
                         docker network disconnect arcana-ci-node-grpc-net $(hostname) 2>/dev/null || true
-                        GRPC_SHARED_SECRET=placeholder NODE_IMAGE=placeholder docker compose -p arcana-ci-node-grpc \
+                        JWT_SECRET=placeholder GRPC_SHARED_SECRET=placeholder NODE_IMAGE=placeholder docker compose -p arcana-ci-node-grpc \
                             -f deployment/layered/docker-compose-ci-grpc.yml \
                             down -v --remove-orphans 2>/dev/null || true
                     '''

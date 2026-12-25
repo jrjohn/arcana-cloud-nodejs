@@ -4,7 +4,7 @@ import { beforeAll, afterAll, vi } from 'vitest';
 beforeAll(async () => {
   process.env.NODE_ENV = 'testing';
   process.env.DATABASE_URL = 'mysql://arcana:arcana_pass@localhost:3306/arcana_cloud_test';
-  process.env.JWT_SECRET = 'test-secret-key-min-32-characters-for-testing!';
+  process.env.JWT_SECRET = 'unit-test-signing-value-0123456789';
   process.env.JWT_ACCESS_EXPIRES_IN = '1h';
   process.env.JWT_ACCESS_EXPIRES_IN_SECONDS = '3600';
   process.env.JWT_REFRESH_EXPIRES_IN = '7d';

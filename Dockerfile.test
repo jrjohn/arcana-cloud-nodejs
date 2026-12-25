@@ -9,6 +9,9 @@ RUN npx prisma generate
 COPY tsconfig.json vitest.config.ts ./
 COPY src ./src/
 COPY tests ./tests/
+# Shipped compose files and .env.example are checked by tests/unit/signing-secret.test.ts
+COPY docker-compose.yml .env.example ./
+COPY deploy ./deploy/
 # Run as an unprivileged user (UID/GID 10001) so the image also satisfies a
 # Kubernetes runAsNonRoot / runAsUser: 10001 securityContext.
 RUN addgroup -g 10001 -S app && adduser -u 10001 -S -G app -h /tmp app

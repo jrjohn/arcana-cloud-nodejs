@@ -12,7 +12,7 @@ services:
       - DEPLOYMENT_LAYER=controller
       - COMMUNICATION_PROTOCOL=grpc
       - SERVICE_URLS=service:50051
-      - JWT_SECRET=${JWT_SECRET:-dev-secret-key-min-32-characters-for-development!}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}
       - GRPC_SHARED_SECRET=${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>= 32 chars)}
     depends_on:
       - service
@@ -32,7 +32,7 @@ services:
       - COMMUNICATION_PROTOCOL=grpc
       - REPOSITORY_URLS=repository:50052
       - DATABASE_URL=mysql://arcana:arcana_pass@db:3306/arcana_cloud
-      - JWT_SECRET=${JWT_SECRET:-dev-secret-key-min-32-characters-for-development!}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}
       - GRPC_SHARED_SECRET=${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>= 32 chars)}
     depends_on:
       - repository
@@ -51,7 +51,7 @@ services:
       - DEPLOYMENT_MODE=layered
       - DEPLOYMENT_LAYER=repository
       - DATABASE_URL=mysql://arcana:arcana_pass@db:3306/arcana_cloud
-      - JWT_SECRET=${JWT_SECRET:-dev-secret-key-min-32-characters-for-development!}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}
       - GRPC_SHARED_SECRET=${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>= 32 chars)}
     depends_on:
       db:

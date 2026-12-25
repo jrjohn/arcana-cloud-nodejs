@@ -12,7 +12,7 @@ describe('Config', () => {
   it('should load config with default values in test mode', async () => {
     process.env.NODE_ENV = 'testing';
     process.env.DATABASE_URL = 'mysql://test:test@localhost:3306/test';
-    process.env.JWT_SECRET = 'test-secret-key-at-least-32-characters-long!';
+    process.env.JWT_SECRET = 'unit-test-signing-value-0123456789';
 
     const { config } = await import('../../src/config.js');
 
@@ -26,7 +26,7 @@ describe('Config', () => {
   it('should load PORT from environment', async () => {
     process.env.NODE_ENV = 'testing';
     process.env.DATABASE_URL = 'mysql://test:test@localhost:3306/test';
-    process.env.JWT_SECRET = 'test-secret-key-at-least-32-characters-long!';
+    process.env.JWT_SECRET = 'unit-test-signing-value-0123456789';
     process.env.PORT = '8080';
 
     vi.resetModules();
@@ -39,7 +39,7 @@ describe('Config', () => {
   it('should parse CORS_ORIGINS from environment', async () => {
     process.env.NODE_ENV = 'testing';
     process.env.DATABASE_URL = 'mysql://test:test@localhost:3306/test';
-    process.env.JWT_SECRET = 'test-secret-key-at-least-32-characters-long!';
+    process.env.JWT_SECRET = 'unit-test-signing-value-0123456789';
     process.env.CORS_ORIGINS = 'http://localhost:3000,https://example.com';
 
     vi.resetModules();
@@ -54,7 +54,7 @@ describe('Config', () => {
   it('should parse SERVICE_URLS from environment', async () => {
     process.env.NODE_ENV = 'testing';
     process.env.DATABASE_URL = 'mysql://test:test@localhost:3306/test';
-    process.env.JWT_SECRET = 'test-secret-key-at-least-32-characters-long!';
+    process.env.JWT_SECRET = 'unit-test-signing-value-0123456789';
     process.env.SERVICE_URLS = 'service1:50051,service2:50051';
 
     vi.resetModules();
@@ -69,7 +69,7 @@ describe('Config', () => {
   it('should set redisUrl when REDIS_URL is provided', async () => {
     process.env.NODE_ENV = 'testing';
     process.env.DATABASE_URL = 'mysql://test:test@localhost:3306/test';
-    process.env.JWT_SECRET = 'test-secret-key-at-least-32-characters-long!';
+    process.env.JWT_SECRET = 'unit-test-signing-value-0123456789';
     process.env.REDIS_URL = 'redis://localhost:6379';
 
     vi.resetModules();
@@ -83,7 +83,7 @@ describe('Config', () => {
   it('should configure JWT expiry from environment', async () => {
     process.env.NODE_ENV = 'testing';
     process.env.DATABASE_URL = 'mysql://test:test@localhost:3306/test';
-    process.env.JWT_SECRET = 'test-secret-key-at-least-32-characters-long!';
+    process.env.JWT_SECRET = 'unit-test-signing-value-0123456789';
     process.env.JWT_ACCESS_EXPIRES_IN = '2h';
     process.env.JWT_ACCESS_EXPIRES_IN_SECONDS = '7200';
 
@@ -100,7 +100,7 @@ describe('Config', () => {
   it('should configure rate limit from environment', async () => {
     process.env.NODE_ENV = 'testing';
     process.env.DATABASE_URL = 'mysql://test:test@localhost:3306/test';
-    process.env.JWT_SECRET = 'test-secret-key-at-least-32-characters-long!';
+    process.env.JWT_SECRET = 'unit-test-signing-value-0123456789';
     process.env.RATE_LIMIT_MAX = '50';
 
     vi.resetModules();
@@ -114,7 +114,7 @@ describe('Config', () => {
   it('should have rate limit disabled when RATE_LIMIT_ENABLED=false', async () => {
     process.env.NODE_ENV = 'testing';
     process.env.DATABASE_URL = 'mysql://test:test@localhost:3306/test';
-    process.env.JWT_SECRET = 'test-secret-key-at-least-32-characters-long!';
+    process.env.JWT_SECRET = 'unit-test-signing-value-0123456789';
     process.env.RATE_LIMIT_ENABLED = 'false';
 
     vi.resetModules();

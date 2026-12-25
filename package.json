@@ -6,8 +6,8 @@
   "main": "src/index.ts",
   "type": "module",
   "scripts": {
-    "dev": "node --experimental-transform-types --watch src/index.ts",
-    "dev:debug": "node --experimental-transform-types --inspect --watch src/index.ts",
+    "dev": "NODE_ENV=development node --experimental-transform-types --watch src/index.ts",
+    "dev:debug": "NODE_ENV=development node --experimental-transform-types --inspect --watch src/index.ts",
     "start": "node --experimental-transform-types src/index.ts",
     "start:prod": "NODE_ENV=production node --experimental-transform-types src/index.ts",
     "build": "tsc --build",

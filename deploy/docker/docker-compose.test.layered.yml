@@ -17,7 +17,7 @@ services:
       - SERVICE_URL=http://service-layer:3001
       - GRPC_SERVICE_URL=service-layer:50051
       - REDIS_URL=redis://redis:6379
-      - JWT_SECRET=test-secret-key-min-32-characters-for-testing!
+      - JWT_SECRET=unit-test-signing-value-0123456789
       - GRPC_SHARED_SECRET=${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>= 32 chars)}
     depends_on:
       service-layer:
@@ -43,7 +43,7 @@ services:
       - COMMUNICATION_PROTOCOL=${PROTOCOL:-grpc}
       - SERVICE_URL=http://service-layer:3001
       - GRPC_SERVICE_URL=service-layer:50051
-      - JWT_SECRET=test-secret-key-min-32-characters-for-testing!
+      - JWT_SECRET=unit-test-signing-value-0123456789
       - GRPC_SHARED_SECRET=${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>= 32 chars)}
     depends_on:
       service-layer:
@@ -75,7 +75,7 @@ services:
       - REPOSITORY_URL=http://repository-layer:3002
       - GRPC_REPOSITORY_URL=repository-layer:50052
       - REDIS_URL=redis://redis:6379
-      - JWT_SECRET=test-secret-key-min-32-characters-for-testing!
+      - JWT_SECRET=unit-test-signing-value-0123456789
       - GRPC_SHARED_SECRET=${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>= 32 chars)}
     depends_on:
       repository-layer:
@@ -106,7 +106,7 @@ services:
       - DEPLOYMENT_MODE=layered
       - DEPLOYMENT_LAYER=repository
       - REDIS_URL=redis://redis:6379
-      - JWT_SECRET=test-secret-key-min-32-characters-for-testing!
+      - JWT_SECRET=unit-test-signing-value-0123456789
       - GRPC_SHARED_SECRET=${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>= 32 chars)}
     depends_on:
       redis:
