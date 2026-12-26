@@ -25,10 +25,9 @@ vi.mock('../../../src/tasks/distributed-lock.js', () => ({
   })
 }));
 
-vi.mock('../../../src/container.js', () => ({
-  container: {
-    get: vi.fn()
-  }
+vi.mock('../../../src/di/index.js', async () => ({
+  ...(await vi.importActual<object>('../../../src/di/tokens.js')),
+  resolve: vi.fn()
 }));
 
 vi.mock('../../../src/utils/logger.js', () => ({
@@ -41,6 +40,7 @@ vi.mock('../../../src/utils/logger.js', () => ({
 }));
 
 import { createQueue, createWorker, addJob } from '../../../src/tasks/queue.js';
+import { resolve, TOKENS } from '../../../src/di/index.js';
 import { LeaderElection } from '../../../src/tasks/distributed-lock.js';
 
 describe('Scheduled Tasks', () => {
@@ -50,6 +50,25 @@ describe('Scheduled Tasks', () => {
 
   afterEach(async () => {
     await shutdownScheduledTasks();
+  });
+
+  describe('cleanup of expired tokens', () => {
+    const run = async () => {
+      await initializeScheduledTasks();
+      const process = vi.mocked(createWorker).mock.calls[0][1] as (job: object) => Promise<unknown>;
+      return process({ id: '1', name: ScheduledJobType.CLEANUP_EXPIRED_TOKENS, data: { triggeredAt: 'now' } });
+    };
+
+    it('deletes them through the bound repository', async () => {
+      vi.mocked(resolve).mockReturnValue({ deleteExpired: async () => 3 });
+      expect(await run()).toEqual({ deletedCount: 3 });
+      expect(resolve).toHaveBeenCalledWith(TOKENS.OAuthTokenRepository);
+    });
+
+    it('fails the job when the database fails', async () => {
+      vi.mocked(resolve).mockReturnValue({ deleteExpired: async () => { throw new Error('gone'); } });
+      await expect(run()).rejects.toThrow('gone');
+    });
   });
 
   describe('initializeScheduledTasks', () => {

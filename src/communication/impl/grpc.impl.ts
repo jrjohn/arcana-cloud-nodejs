@@ -11,6 +11,7 @@ import {
 } from '../interfaces.js';
 import { UserPublic, CreateUserData, UpdateUserData, UserStatus, UserRole } from '../../models/user.model.js';
 import { TokenPair, OAuthTokenInfo } from '../../models/oauth-token.model.js';
+import { fromGrpcError } from '../../grpc/grpc-errors.js';
 import { interLayerAuthInterceptor, loadInterLayerSecret } from '../../grpc/inter-layer-auth.js';
 import { PaginatedResult } from '../../repository/user.repository.js';
 
@@ -81,7 +82,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.GetUsers(params, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(this.transformPaginatedResponse(response));
       });
     });
@@ -91,7 +92,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.GetUserById({ user_id: userId }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(this.transformUser(response));
       });
     });
@@ -101,7 +102,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.CreateUser(data, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(this.transformUser(response));
       });
     });
@@ -111,7 +112,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.UpdateUser({ user_id: userId, ...data }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(this.transformUser(response));
       });
     });
@@ -121,7 +122,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.DeleteUser({ user_id: userId }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(response.success as boolean);
       });
     });
@@ -133,7 +134,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
       client.ChangePassword(
         { user_id: userId, old_password: data.oldPassword, new_password: data.newPassword },
         (error: Error | null, response: Record<string, unknown>) => {
-          if (error) reject(error);
+          if (error) reject(fromGrpcError(error));
           else resolve(response.success as boolean);
         }
       );
@@ -144,7 +145,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.VerifyUser({ user_id: userId }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(this.transformUser(response));
       });
     });
@@ -154,7 +155,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.UpdateUserStatus({ user_id: userId, status }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(this.transformUser(response));
       });
     });
@@ -170,7 +171,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
         user_agent: data.userAgent
       };
       client.Login(req, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else {
           const tokens = response.tokens as Record<string, unknown>;
           resolve({
@@ -191,7 +192,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.Logout({ token }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(response.success as boolean);
       });
     });
@@ -201,7 +202,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.RefreshToken({ refresh_token: refreshToken }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else {
           resolve({
             accessToken: response.access_token as string,
@@ -218,7 +219,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.ValidateToken({ token }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(this.transformUser(response.user as Record<string, unknown>));
       });
     });
@@ -228,7 +229,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.Register(data, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else {
           const tokens = response.tokens as Record<string, unknown>;
           resolve({
@@ -249,7 +250,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.RevokeAllTokens({ user_id: userId }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(response.count as number);
       });
     });
@@ -259,7 +260,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.GetUserTokens({ user_id: userId }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(response.tokens as OAuthTokenInfo[]);
       });
     });
@@ -301,7 +302,7 @@ export class GRPCRepositoryCommunicationImpl implements RepositoryCommunication 
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.Query({ entity, params: JSON.stringify(params) }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(JSON.parse(response.data as string));
       });
     });
@@ -311,7 +312,7 @@ export class GRPCRepositoryCommunicationImpl implements RepositoryCommunication 
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.GetById({ entity, id }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(response.data ? JSON.parse(response.data as string) : null);
       });
     });
@@ -321,7 +322,7 @@ export class GRPCRepositoryCommunicationImpl implements RepositoryCommunication 
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.Create({ entity, data: JSON.stringify(data) }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(JSON.parse(response.data as string));
       });
     });
@@ -331,7 +332,7 @@ export class GRPCRepositoryCommunicationImpl implements RepositoryCommunication 
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.Update({ entity, id, data: JSON.stringify(data) }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(JSON.parse(response.data as string));
       });
     });
@@ -341,7 +342,7 @@ export class GRPCRepositoryCommunicationImpl implements RepositoryCommunication 
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.Delete({ entity, id }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(response.success as boolean);
       });
     });
@@ -351,7 +352,7 @@ export class GRPCRepositoryCommunicationImpl implements RepositoryCommunication 
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
       client.Count({ entity, params: JSON.stringify(params || {}) }, (error: Error | null, response: Record<string, unknown>) => {
-        if (error) reject(error);
+        if (error) reject(fromGrpcError(error));
         else resolve(response.count as number);
       });
     });

@@ -1,8 +1,8 @@
 import { Job } from 'bullmq';
 import { createQueue, createWorker, addJob } from './queue.js';
 import { LeaderElection } from './distributed-lock.js';
-import { container } from '../container.js';
-import { IOAuthTokenRepository } from '../dao/oauth-token.repository.interface.js';
+import { resolve, TOKENS } from '../di/index.js';
+import { OAuthTokenRepository } from '../repository/oauth-token.repository.js';
 import { logger } from '../utils/logger.js';
 
 // Queue names
@@ -122,7 +122,7 @@ async function handleCleanupExpiredTokens(data: CleanupTokensJobData): Promise<{
   logger.info({ triggeredAt: data.triggeredAt }, 'Starting expired tokens cleanup');
 
   try {
-    const tokenRepository = container.get<IOAuthTokenRepository>('oauthTokenRepository');
+    const tokenRepository = resolve<OAuthTokenRepository>(TOKENS.OAuthTokenRepository);
     const deletedCount = await tokenRepository.deleteExpired();
 
     logger.info(`Cleaned up ${deletedCount} expired tokens`);

@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { Queue } from 'bullmq';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { DatabaseProxy, Instance, freePort, openPrisma, openRedis, publishEvent, until } from './harness.js';
+import { DatabaseProxy, Instance, freePort, openPrisma, openRedis, publishEvent, redisUrl, until } from './harness.js';
 
 const PASSWORD = 'Sup3r-Secret-Pw!';
 const NEW_PASSWORD = 'An0ther-Secret-Pw!';
@@ -211,7 +212,7 @@ describe('Event system of the running server', () => {
     const controller = await layer('controller', {});
 
     const user = await register(controller);
-    await rejectedLogins(controller, 1, 500); // gRPC reports a failed login as 500
+    await rejectedLogins(controller, 1);
     await until('the rejection', async () => (await audited(RATE_LIMITED)).length > 0);
     await until('the welcome job', async () => (await welcomeMails(user.email)).length > 0);
     await sleep(1000);
@@ -239,12 +240,31 @@ describe('Event system of the running server', () => {
       const rows = await prisma.auditLog.findMany({ where: { userId: user.id } });
       return types.every(type => rows.some(row => row.eventType === type));
     });
+    // An event that carries a token by mistake
+    await publishEvent(randomUUID(), { ipAddress: '203.0.113.9', endpoint: `GET /x?t=${accessToken}`, limit: 5 });
+    expect(await audited(RATE_LIMITED)).toHaveLength(1);
     const users = await prisma.user.findMany();
     const everything = JSON.stringify(await prisma.auditLog.findMany());
     for (const secret of [...credentials, ...users.map(row => row.passwordHash)]) {
       expect(everything.includes(secret)).toBe(false);
       expect(instance.log.includes(secret)).toBe(false);
     }
+  });
+
+  it('deletes only expired tokens in the hourly cleanup', async () => {
+    const user = await register(await start());
+    const token = (expiresAt: Date) => prisma.oAuthToken.create({
+      data: { userId: user.id, accessToken: randomUUID(), refreshToken: randomUUID(), expiresAt }
+    });
+    const expired = await token(new Date(Date.now() - 60000));
+    const valid = await token(new Date(Date.now() + 60000));
+
+    const queue = new Queue('scheduled-tasks', { connection: { url: redisUrl } });
+    await queue.add('cleanup-expired-tokens', { triggeredAt: new Date().toISOString() });
+    await queue.close();
+
+    await until('the cleanup', async () => (await prisma.oAuthToken.count({ where: { id: expired.id } })) === 0, 20000);
+    expect(await prisma.oAuthToken.count({ where: { id: valid.id } })).toBe(1);
   });
 
   it('stops cleanly on SIGTERM', async () => {

@@ -54,10 +54,9 @@ vi.mock('../../../src/tasks/background.tasks.js', () => ({
   BACKGROUND_QUEUE_LOW: 'background-low'
 }));
 
-vi.mock('../../../src/container.js', () => ({
-  container: {
-    get: vi.fn()
-  }
+vi.mock('../../../src/di/index.js', async () => ({
+  ...(await vi.importActual<object>('../../../src/di/tokens.js')),
+  resolve: vi.fn()
 }));
 
 import { initializeTasks, shutdownTasks } from '../../../src/tasks/index.js';

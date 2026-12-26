@@ -5,6 +5,9 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
+import {
+  APIException, AuthenticationError, ConflictError, ServiceUnavailableError
+} from '../../../src/utils/exceptions.js';
 
 const SECRET = 'unit-test-inter-layer-secret-0123456789abcdef';
 
@@ -23,7 +26,7 @@ const storedToken = {
   updatedAt: new Date('2026-01-01T00:00:00Z'),
 };
 
-const authService = { getUserTokens: vi.fn(async () => [storedToken]) };
+const authService = { login: vi.fn(), getUserTokens: vi.fn(async () => [storedToken]) };
 const userService = { deleteUser: vi.fn(async () => true) };
 
 vi.mock('../../../src/di/index.js', () => ({
@@ -105,6 +108,25 @@ describe('service-layer gRPC access control', () => {
     await expect(ok.deleteUser(1)).resolves.toBe(true);
     const bad = new GRPCServiceCommunicationImpl([addr], 'another-secret-that-is-long-enough-000000');
     await expect(bad.deleteUser(1)).rejects.toMatchObject({ code: grpc.status.UNAUTHENTICATED });
+  });
+
+  it.each([
+    [new AuthenticationError('Invalid credentials'), 401, 'AUTHENTICATION_ERROR'],
+    [new ConflictError('Email already exists'), 409, 'CONFLICT']
+  ])('gives the caller the status of a refused request: %s', async (refusal, statusCode, errorCode) => {
+    authService.login.mockRejectedValueOnce(refusal);
+    const error = await new GRPCServiceCommunicationImpl([addr], SECRET)
+      .login({ usernameOrEmail: 'nobody', password: 'x' }).catch(e => e);
+    expect(error).toBeInstanceOf(APIException);
+    expect(error).toMatchObject({ statusCode, errorCode, message: refusal.message });
+  });
+
+  it.each([new Error('database gone'), new ServiceUnavailableError()])('keeps failures of the layer internal: %s', async failure => {
+    authService.login.mockRejectedValueOnce(failure);
+    const error = await new GRPCServiceCommunicationImpl([addr], SECRET)
+      .login({ usernameOrEmail: 'nobody', password: 'x' }).catch(e => e);
+    expect(error).not.toBeInstanceOf(APIException);
+    expect(error.code).toBe(grpc.status.INTERNAL);
   });
 
   it('GetUserTokens never returns raw token values', async () => {
