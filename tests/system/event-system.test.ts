@@ -155,11 +155,12 @@ describe('Event system of the running server', () => {
     expect(await audited(RATE_LIMITED)).toHaveLength(0);
 
     await proxy.open();
-    await until('both audit entries', async () => (await audited(RATE_LIMITED)).length === 2);
+    // BullMQ gives the jobs of a killed worker to another one after 30 to 60 seconds; then they wait for their next attempt
+    await until('both audit entries', async () => (await audited(RATE_LIMITED)).length === 2, 150000);
     await register(instance); // and the server works again
     await instance.stop();
     await proxy.close();
-  });
+  }, 240000);
 
   it('keeps a failed event through a restart until an administrator replays it', async () => {
     let instance = await start();
