@@ -15,7 +15,8 @@ const EXPECTED: Array<[string, string]> = [
   ['/api/v1/users', 'get'], ['/api/v1/users', 'post'],
   ['/api/v1/users/{userId}', 'get'], ['/api/v1/users/{userId}', 'put'], ['/api/v1/users/{userId}', 'delete'],
   ['/api/v1/users/{userId}/password', 'put'], ['/api/v1/users/{userId}/verify', 'post'],
-  ['/api/v1/users/{userId}/status', 'put']
+  ['/api/v1/users/{userId}/status', 'put'],
+  ['/api/v1/admin/events', 'get'], ['/api/v1/admin/events/replay', 'post']
 ];
 
 describe('OpenAPI document', () => {

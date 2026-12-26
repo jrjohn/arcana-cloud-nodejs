@@ -4,8 +4,9 @@
  * Handle security-related domain events with Redis-backed metrics.
  */
 
-import { DomainEvent, EventType, TokenRevokedPayload, AllTokensRevokedPayload, RateLimitExceededPayload, SecurityAlertPayload } from '../domain-events.js';
+import { DomainEvent, Events, EventType, TokenRevokedPayload, AllTokensRevokedPayload, RateLimitExceededPayload, SecurityAlertPayload } from '../domain-events.js';
 import { getEventBus } from '../event-bus.js';
+import type { EventStore } from '../event-store.js';
 import { queueWebhook } from '../../tasks/background.tasks.js';
 import { logger } from '../../utils/logger.js';
 
@@ -14,6 +15,16 @@ const localSecurityMetrics = {
   failedLogins: new Map<string, { count: number; lastAttempt: Date }>(),
   rateLimitHits: new Map<string, number>()
 };
+
+const localAlerts = new Set<string>();
+
+async function claimAlert(store: EventStore | null, ipAddress: string, severity: string): Promise<boolean> {
+  if (store) return store.claimAlert(ipAddress, severity);
+  const key = `${severity}:${ipAddress}`;
+  if (localAlerts.has(key)) return false;
+  localAlerts.add(key);
+  return true;
+}
 
 /**
  * Register all security event handlers
@@ -118,16 +129,17 @@ export function registerSecurityHandlers(): void {
         count = localSecurityMetrics.rateLimitHits.get(key) || 0;
       }
 
-      // If more than 10 violations, escalate to security alert
-      if (count >= 10) {
-        const { Events } = await import('../domain-events.js');
+      // From 10 violations on, escalate: one alert per hour, IP address and severity
+      if (count < 10) return;
+      const severity = count >= 50 ? 'critical' : 'high';
+      if (await claimAlert(eventStore, key, severity)) {
         await eventBus.publish(
           Events.securityAlert({
             type: 'brute_force',
             userId: event.payload.userId,
             ipAddress: event.payload.ipAddress,
             details: `IP exceeded rate limit ${count} times on ${event.payload.endpoint}`,
-            severity: count >= 50 ? 'critical' : 'high'
+            severity
           })
         );
       }
@@ -177,6 +189,7 @@ export async function clearSecurityMetricsAsync(): Promise<void> {
 
   localSecurityMetrics.failedLogins.clear();
   localSecurityMetrics.rateLimitHits.clear();
+  localAlerts.clear();
 }
 
 /**
@@ -185,4 +198,5 @@ export async function clearSecurityMetricsAsync(): Promise<void> {
 export function clearSecurityMetrics(): void {
   localSecurityMetrics.failedLogins.clear();
   localSecurityMetrics.rateLimitHits.clear();
+  localAlerts.clear();
 }

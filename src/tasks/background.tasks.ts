@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { Job } from 'bullmq';
 import { createQueue, createWorker, addJob, addUniqueJob } from './queue.js';
 import { withLock } from './distributed-lock.js';
@@ -7,6 +8,8 @@ import { logger } from '../utils/logger.js';
 export const BACKGROUND_QUEUE_HIGH = 'background-high';
 export const BACKGROUND_QUEUE_DEFAULT = 'background-default';
 export const BACKGROUND_QUEUE_LOW = 'background-low';
+
+const WEBHOOK_TIMEOUT_MS = 10000;
 
 // Job types
 export enum BackgroundJobType {
@@ -128,15 +131,12 @@ async function processBackgroundJob(job: Job): Promise<unknown> {
 }
 
 /**
- * Handle email sending
+ * Email jobs: this template has no mail provider, so the job says that nothing was sent.
+ * Add the provider call here.
  */
 async function handleSendEmail(data: SendEmailJobData): Promise<{ sent: boolean }> {
-  logger.info({ subject: data.subject }, `Sending email to ${data.to}`);
-
-  // Email sending implementation
-  // Example: await emailService.send(data);
-
-  return { sent: true };
+  logger.warn({ template: data.template, subject: data.subject }, 'Email not sent: no mail provider is configured');
+  return { sent: false };
 }
 
 /**
@@ -187,14 +187,19 @@ async function handleExportUserData(data: ExportUserDataJobData): Promise<{ file
 }
 
 /**
- * Handle webhook delivery with retry
+ * Handle webhook delivery: any answer other than 2xx fails the job, and the queue tries again.
+ * Webhook URLs often contain a token, so logs and errors name the host only.
  */
 async function handleWebhookDelivery(data: WebhookDeliveryJobData): Promise<{ delivered: boolean }> {
-  logger.info(`Delivering webhook to ${data.url}`);
+  const { host } = new URL(data.url);
+  logger.info(`Delivering webhook to ${host}`);
 
-  // Webhook delivery implementation
-  // Example: await axios.post(data.url, data.payload, { headers: data.headers });
-
+  try {
+    await axios.post(data.url, data.payload, { headers: data.headers, timeout: WEBHOOK_TIMEOUT_MS, maxRedirects: 0 });
+  } catch (error) {
+    const { response, code } = error as { response?: { status: number }; code?: string };
+    throw new Error(`Webhook to ${host} failed: ${response ? `HTTP ${response.status}` : code ?? 'no answer'}`);
+  }
   return { delivered: true };
 }
 

@@ -58,6 +58,9 @@ export {
   EventBus,
   EventBusConfig,
   EventMiddleware,
+  EventQueueStatus,
+  HandlerOptions,
+  HandlerScope,
   SyncEventHandler,
   AsyncEventHandler,
   getEventBus,
@@ -96,19 +99,30 @@ export {
 
 // Convenience function to initialize the entire event system
 import { PrismaClient } from '@prisma/client';
-import { initializeEventBus, EventBusConfig } from './event-bus.js';
+import { EventBus, EventBusConfig, getEventBus, setEventBusInstance } from './event-bus.js';
 import { registerAllHandlers } from './handlers/index.js';
 import { logger } from '../utils/logger.js';
 
+/**
+ * Start the event system on the given bus. The server passes the bus of the DI container,
+ * which has the database and Redis (see src/index.ts).
+ * Handlers come first: the queue worker may find events that wait since the last shutdown.
+ */
+export async function startEventSystem(eventBus: EventBus): Promise<void> {
+  setEventBusInstance(eventBus);
+  registerAllHandlers();
+  await eventBus.initialize();
+  logger.info(eventBus.getFeatures(), 'Event system initialized');
+}
+
+/**
+ * Create a new bus and start the event system on it. Without `prisma` the bus works in this
+ * process only: no idempotency, audit log, metrics in Redis or multi-instance sync.
+ */
 export async function initializeEventSystem(
   config?: Partial<EventBusConfig>,
   prisma?: PrismaClient
 ): Promise<void> {
-  await initializeEventBus(config, prisma);
-  registerAllHandlers();
-  logger.info({
-    idempotency: config?.enableIdempotency ?? true,
-    pubSub: config?.enablePubSub ?? true,
-    auditLog: config?.enableAuditLog ?? true
-  }, 'Event system initialized');
+  await getEventBus().close();
+  await startEventSystem(new EventBus(prisma, config));
 }

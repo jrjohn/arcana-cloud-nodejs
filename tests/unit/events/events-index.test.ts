@@ -77,18 +77,16 @@ describe('Events Index', () => {
       );
     });
 
-    it('should log initialization details', async () => {
-      await initializeEventSystem({
-        enableIdempotency: true,
-        enablePubSub: false,
-        enableAuditLog: true
-      });
-
+    it('should log which features are really in use', async () => {
+      await initializeEventSystem({ enableIdempotency: true, enableAuditLog: true });
       expect(logger.info).toHaveBeenCalledWith(
-        expect.objectContaining({
-          idempotency: true,
-          auditLog: true
-        }),
+        { idempotency: false, pubSub: false, auditLog: false, async: true }, // no database was given
+        'Event system initialized'
+      );
+
+      await initializeEventSystem({ enablePubSub: false }, {} as any);
+      expect(logger.info).toHaveBeenCalledWith(
+        { idempotency: true, pubSub: false, auditLog: true, async: true },
         'Event system initialized'
       );
     });

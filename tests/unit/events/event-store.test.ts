@@ -81,35 +81,52 @@ describe('EventStore', () => {
     });
   });
 
-  describe('isEventProcessed (in-memory fallback)', () => {
-    it('should return false for new events', async () => {
-      const result = await store.isEventProcessed('new-event-id');
-      expect(result).toBe(false);
+  describe('claimEvent (in-memory fallback)', () => {
+    it('should grant an event id once, and again after a release', async () => {
+      expect(await store.claimEvent('evt')).toBe(true);
+      expect(await store.claimEvent('evt')).toBe(false);
+      expect(await store.claimEvent('other')).toBe(true);
+      await store.releaseEvent('evt');
+      expect(await store.claimEvent('evt')).toBe(true);
     });
 
-    it('should return true for processed events', async () => {
-      await store.markEventProcessed('processed-id');
-      const result = await store.isEventProcessed('processed-id');
-      expect(result).toBe(true);
+    it('should trim the oldest ids of a large set', async () => {
+      for (let i = 0; i < 10001; i++) await store.claimEvent(`event-${i}`);
+      expect(await store.claimEvent('event-0')).toBe(true);
+      expect(await store.claimEvent('event-10000')).toBe(false);
     });
   });
 
-  describe('markEventProcessed (in-memory fallback)', () => {
-    it('should mark event as processed', async () => {
-      await store.markEventProcessed('some-event-id');
-      const result = await store.isEventProcessed('some-event-id');
-      expect(result).toBe(true);
+  describe('claimAlert (in-memory fallback)', () => {
+    it('should allow one alert per hour, IP address and severity', async () => {
+      vi.useFakeTimers();
+      try {
+        expect(await store.claimAlert('1.2.3.4', 'high')).toBe(true);
+        expect(await store.claimAlert('1.2.3.4', 'high')).toBe(false);
+        expect(await store.claimAlert('1.2.3.4', 'critical')).toBe(true);
+        expect(await store.claimAlert('5.6.7.8', 'high')).toBe(true);
+        vi.advanceTimersByTime(3600 * 1000);
+        expect(await store.claimAlert('1.2.3.4', 'high')).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe('credentials and failures in saveAuditLog', () => {
+    it('should store the payload without credentials and leave the event unchanged', async () => {
+      const event = makeTestEvent({ payload: { userId: 1, tokenId: 7, resetToken: 'abc' } });
+      expect(await store.saveAuditLog(event)).toBe(true);
+      const { payload } = mockPrisma.auditLog.create.mock.calls[0][0].data;
+      expect(payload).toEqual({ userId: 1, tokenId: 7, resetToken: '[REDACTED]' });
+      expect(event.payload).toHaveProperty('resetToken', 'abc');
     });
 
-    it('should handle large sets by trimming oldest entries', async () => {
-      // Add many events to trigger trimming (>10000)
-      for (let i = 0; i < 10005; i++) {
-        await store.markEventProcessed(`event-${i}`);
-      }
-      // Store should still work
-      await store.markEventProcessed('final-event');
-      const result = await store.isEventProcessed('final-event');
-      expect(result).toBe(true);
+    it('should report a failed write, and count an entry that is already there as saved', async () => {
+      mockPrisma.auditLog.create.mockRejectedValueOnce(new Error('connection lost'));
+      expect(await store.saveAuditLog(makeTestEvent())).toBe(false);
+      mockPrisma.auditLog.create.mockRejectedValueOnce(Object.assign(new Error('duplicate'), { code: 'P2002' }));
+      expect(await store.saveAuditLog(makeTestEvent())).toBe(true);
     });
   });
 
@@ -330,10 +347,9 @@ describe('EventStore', () => {
 
   describe('clearLocalCache', () => {
     it('should clear processed events cache', async () => {
-      await store.markEventProcessed('event-to-clear');
+      await store.claimEvent('event-to-clear');
       store.clearLocalCache();
-      const result = await store.isEventProcessed('event-to-clear');
-      expect(result).toBe(false);
+      expect(await store.claimEvent('event-to-clear')).toBe(true);
     });
   });
 
@@ -391,37 +407,84 @@ describe('EventStore with Redis', () => {
     (config as any).redisUrl = original;
   });
 
-  it('should use Redis for idempotency when available', async () => {
-    const { config } = await import('../../../src/config.js');
-    const original = (config as any).redisUrl;
-    (config as any).redisUrl = 'redis://localhost:6379';
-
-    const mockRedisInstance = {
-      on: vi.fn(),
-      exists: vi.fn().mockResolvedValue(1),
-      setex: vi.fn().mockResolvedValue('OK'),
-      incr: vi.fn().mockResolvedValue(5),
-      expire: vi.fn().mockResolvedValue(1),
-      get: vi.fn().mockResolvedValue('5'),
-      keys: vi.fn().mockResolvedValue([]),
-      del: vi.fn().mockResolvedValue(1),
-      publish: vi.fn().mockResolvedValue(1),
-      subscribe: vi.fn().mockResolvedValue(undefined),
-      quit: vi.fn().mockResolvedValue('OK')
+  describe('with a working Redis', () => {
+    const redis = {
+      on: vi.fn(), set: vi.fn(), del: vi.fn(), publish: vi.fn(), subscribe: vi.fn(),
+      quit: vi.fn(), disconnect: vi.fn()
     };
+    let store: EventStore;
+    let original: unknown;
 
-    const Redis = (await import('ioredis')).default;
-    vi.mocked(Redis).mockImplementation(function () { return mockRedisInstance as any; });
+    beforeEach(async () => {
+      const { config } = await import('../../../src/config.js');
+      original = (config as any).redisUrl;
+      (config as any).redisUrl = 'redis://localhost:6379';
+      const { Redis } = await import('ioredis');
+      vi.mocked(Redis).mockImplementation(function () { return redis as any; });
+      redis.subscribe.mockResolvedValue(1);
+      store = new EventStore(mockPrisma as any);
+    });
 
-    const store = new EventStore(mockPrisma as any);
+    afterEach(async () => {
+      const { config } = await import('../../../src/config.js');
+      (config as any).redisUrl = original;
+    });
 
-    const isProcessed = await store.isEventProcessed('test-id');
-    expect(isProcessed).toBe(true);
+    const send = (channel: string, message: string) => redis.on.mock.calls
+      .filter(([name]) => name === 'message').forEach(([, listener]) => listener(channel, message));
 
-    await store.markEventProcessed('new-id');
-    expect(mockRedisInstance.setex).toHaveBeenCalled();
+    it('should use Redis for idempotency when available', async () => {
+      redis.set.mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
+      expect(await store.claimEvent('id-1')).toBe(true);
+      expect(await store.claimEvent('id-1')).toBe(false);
+      expect(redis.set).toHaveBeenCalledWith('event:processed:id-1', '1', 'EX', 86400, 'NX');
+      await store.releaseEvent('id-1');
+      expect(redis.del).toHaveBeenCalledWith('event:processed:id-1');
+    });
 
-    (config as any).redisUrl = original;
+    it('should share the alert limit through Redis', async () => {
+      redis.set.mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
+      expect(await store.claimAlert('1.2.3.4', 'high')).toBe(true);
+      expect(await store.claimAlert('1.2.3.4', 'high')).toBe(false);
+      expect(redis.set).toHaveBeenCalledWith('security:alerted:high:1.2.3.4', '1', 'EX', 3600, 'NX');
+    });
+
+    it('should receive the events of other instances only, without credentials', async () => {
+      const received: DomainEvent[] = [];
+      await store.subscribeToChannel(event => received.push(event));
+      await store.publishToChannel(makeTestEvent({ payload: { password: 'pw', userId: 3 } }));
+
+      const [channel, message] = redis.publish.mock.calls[0];
+      expect(message).not.toContain('"pw"');
+      send(channel, message);
+      expect(received).toHaveLength(0); // its own
+
+      send(channel, JSON.stringify({ ...JSON.parse(message), origin: 'another-instance' }));
+      expect(received).toHaveLength(1);
+      expect(received[0].occurredAt).toBeInstanceOf(Date);
+
+      send('another-channel', message);
+      send(channel, 'not json');
+      expect(received).toHaveLength(1);
+      expect(logger.error).toHaveBeenCalledWith(expect.anything(), 'Failed to parse event from Redis channel');
+    });
+
+    it('should not block the start while Redis is away', async () => {
+      vi.useFakeTimers();
+      try {
+        let fail!: (error: Error) => void;
+        redis.subscribe.mockReturnValue(new Promise((_, reject) => { fail = reject; }));
+        const started = store.subscribeToChannel(vi.fn());
+        await vi.advanceTimersByTimeAsync(5000);
+        await started;
+        expect(logger.warn).toHaveBeenCalledWith('Redis not reachable: multi-instance sync starts when it is back');
+        fail(new Error('closed'));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(logger.error).toHaveBeenCalledWith(expect.anything(), 'Failed to subscribe to Redis channel');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it('should fall back to local when Redis fails', async () => {
@@ -431,15 +494,15 @@ describe('EventStore with Redis', () => {
 
     const mockRedisInstance = {
       on: vi.fn(),
-      exists: vi.fn().mockRejectedValue(new Error('Redis down')),
-      setex: vi.fn().mockRejectedValue(new Error('Redis down')),
+      set: vi.fn().mockRejectedValue(new Error('Redis down')),
       incr: vi.fn().mockRejectedValue(new Error('Redis down')),
       get: vi.fn().mockRejectedValue(new Error('Redis down')),
       keys: vi.fn().mockRejectedValue(new Error('Redis down')),
       del: vi.fn().mockRejectedValue(new Error('Redis down')),
       publish: vi.fn().mockRejectedValue(new Error('Redis down')),
       subscribe: vi.fn().mockRejectedValue(new Error('Redis down')),
-      quit: vi.fn().mockResolvedValue('OK')
+      quit: vi.fn().mockResolvedValue('OK'),
+      disconnect: vi.fn()
     };
 
     const Redis = (await import('ioredis')).default;
@@ -448,12 +511,10 @@ describe('EventStore with Redis', () => {
     const store = new EventStore(mockPrisma as any);
 
     // Should fall back to local
-    const isProcessed = await store.isEventProcessed('test-id');
-    expect(isProcessed).toBe(false);
-
-    await store.markEventProcessed('test-id');
-    const processedAfter = await store.isEventProcessed('test-id');
-    expect(processedAfter).toBe(true);
+    expect(await store.claimEvent('test-id')).toBe(true);
+    expect(await store.claimEvent('test-id')).toBe(false);
+    expect(await store.claimAlert('1.2.3.4', 'high')).toBe(true);
+    await expect(store.releaseEvent('test-id')).resolves.toBeUndefined();
 
     // incrementRateLimitHit should fall back
     const count = await store.incrementRateLimitHit('1.2.3.4');

@@ -288,31 +288,154 @@ describe('EventBus - Extended Coverage', () => {
     });
 
     it('should replay events from DLQ', async () => {
-      const bus = new EventBus(undefined, { enableAsync: false });
+      const bus = new EventBus(undefined, { enableAsync: true });
+      const event = Events.userRegistered({ userId: 1, username: 'test', email: 'test@test.com' });
+      const order: string[] = [];
+      const deadLetter = (id: string) => ({ id, data: { event }, remove: vi.fn(async () => { order.push(`remove ${id}`); }) });
+      const getJobs = vi.fn().mockResolvedValue([deadLetter('7'), deadLetter('8')]);
+      mockQueuesMap.set('events-dlq', { getJobs });
+      mockQueuesMap.set('events', {});
+      vi.mocked(addJob).mockImplementationOnce(async () => { order.push('queue'); return {} as any; });
 
-      const mockEvent = Events.userRegistered({
-        userId: 1,
-        username: 'test',
-        email: 'test@test.com'
-      });
+      // Two dead letters of one event: queued once, before the dead letter goes
+      expect(await bus.replayDeadLetterEvents(10)).toBe(1);
+      expect(getJobs).toHaveBeenCalledWith(['waiting'], 0, 9, true);
+      expect(addJob).toHaveBeenCalledTimes(1);
+      expect(addJob).toHaveBeenCalledWith('events', event.type, event,
+        expect.objectContaining({ jobId: `replay-${event.eventId}-7` }));
+      expect(order).toEqual(['queue', 'remove 7', 'remove 8']);
+    });
 
-      const mockJob = {
-        data: { event: mockEvent },
-        remove: vi.fn().mockResolvedValue(undefined)
-      };
+    it('should retry failed audit writes with fresh attempts', async () => {
+      const bus = new EventBus();
+      expect(await bus.replayFailedAuditWrites()).toBe(0);
+      const retry = vi.fn();
+      mockQueuesMap.set('events-audit', { getJobs: vi.fn().mockResolvedValue([{ retry }]) });
+      expect(await bus.replayFailedAuditWrites()).toBe(1);
+      expect(retry).toHaveBeenCalledWith('failed', { resetAttemptsMade: true });
+    });
 
-      const dlqQueue = {
-        getJobs: vi.fn().mockResolvedValue([mockJob])
-      };
+    it('should report the state of the queues', async () => {
+      const bus = new EventBus();
+      expect(bus.isAsyncEnabled()).toBe(false);
+      expect(await bus.getQueueStatus()).toEqual({ pendingEvents: 0, deadLetterEvents: 0, failedAuditWrites: 0 });
+      const counts = (value: object) => ({ getJobCounts: vi.fn().mockResolvedValue(value) });
+      mockQueuesMap.set('events', counts({ waiting: 1, prioritized: 2, delayed: 3, active: 0 }));
+      mockQueuesMap.set('events-dlq', counts({ waiting: 4 }));
+      mockQueuesMap.set('events-audit', counts({ failed: 5 }));
+      expect(bus.isAsyncEnabled()).toBe(true);
+      expect(await bus.getQueueStatus()).toEqual({ pendingEvents: 6, deadLetterEvents: 4, failedAuditWrites: 5 });
+    });
+  });
 
-      mockQueuesMap.set('events-dlq', dlqQueue);
+  describe('with an event store', () => {
+    const registered = () => Events.userRegistered({ userId: 1, username: 'test', email: 'test@test.com' });
+    const makeStore = () => ({
+      claimEvent: vi.fn().mockResolvedValue(true),
+      releaseEvent: vi.fn(),
+      saveAuditLog: vi.fn().mockResolvedValue(true),
+      publishToChannel: vi.fn(),
+      subscribeToChannel: vi.fn(),
+      hasRedis: vi.fn().mockReturnValue(true),
+      close: vi.fn()
+    });
+    const start = async (store: ReturnType<typeof makeStore>) => {
+      const bus = new EventBus({} as any, {}, store as any);
+      await bus.initialize();
+      mockQueuesMap.set('events', {});
+      mockQueuesMap.set('events-audit', {});
+      mockQueuesMap.set('events-dlq', {});
+      return bus;
+    };
+    const worker = (queue: string) => vi.mocked(createWorker).mock.calls.find(([name]) => name === queue)![1] as any;
 
-      const publishSpy = vi.spyOn(bus, 'publish').mockResolvedValue(undefined);
+    it('should process an event only if it gets the claim', async () => {
+      const store = makeStore();
+      const bus = await start(store);
+      const handler = vi.fn();
+      bus.on(EventType.USER_REGISTERED, handler);
+      store.claimEvent.mockResolvedValueOnce(false);
+      await bus.publish(registered());
+      expect(handler).not.toHaveBeenCalled();
+      expect(store.saveAuditLog).not.toHaveBeenCalled();
+      await bus.publish(registered());
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(bus.getFeatures()).toEqual({ idempotency: true, pubSub: true, auditLog: true, async: true });
+    });
 
-      const count = await bus.replayDeadLetterEvents(10);
-      expect(count).toBe(1);
-      expect(publishSpy).toHaveBeenCalledWith(mockEvent);
-      expect(mockJob.remove).toHaveBeenCalled();
+    it('should give the claim back when an event cannot be processed', async () => {
+      const store = makeStore();
+      const bus = await start(store);
+      bus.use(async () => { throw new Error('middleware failed'); });
+      const event = registered();
+      await expect(bus.publish(event)).rejects.toThrow('middleware failed');
+      expect(store.releaseEvent).toHaveBeenCalledWith(event.eventId);
+    });
+
+    it('should queue an audit entry that could not be written, without credentials, and retry it', async () => {
+      const store = makeStore();
+      const bus = await start(store);
+      store.saveAuditLog.mockResolvedValueOnce(false);
+      const event = { ...registered(), payload: { userId: 1, resetToken: 'abc' } };
+      await bus.publish(event);
+      expect(addJob).toHaveBeenCalledWith('events-audit', event.type,
+        expect.objectContaining({ payload: { userId: 1, resetToken: '[REDACTED]' } }), { jobId: `audit-${event.eventId}` });
+
+      const job = { data: { ...event, occurredAt: event.occurredAt.toISOString() } };
+      await worker('events-audit')(job);
+      expect(store.saveAuditLog.mock.lastCall![0].occurredAt).toEqual(event.occurredAt);
+      store.saveAuditLog.mockResolvedValueOnce(false);
+      await expect(worker('events-audit')(job)).rejects.toThrow('Audit entry not written');
+
+      mockQueuesMap.delete('events-audit');
+      store.saveAuditLog.mockResolvedValueOnce(false);
+      await bus.publish(registered());
+      expect(logger.error).toHaveBeenCalledWith(expect.anything(), expect.stringContaining('Audit entry lost'));
+    });
+
+    it('should run only cluster handlers for events of other instances', async () => {
+      const store = makeStore();
+      const bus = await start(store);
+      const origin = vi.fn();
+      const cluster = vi.fn();
+      const queued = vi.fn();
+      bus.on(EventType.USER_REGISTERED, origin);
+      bus.on(EventType.USER_REGISTERED, cluster, { scope: 'cluster' });
+      bus.on(EventType.USER_REGISTERED, queued, { async: true });
+      store.subscribeToChannel.mock.calls[0][0](registered());
+      await vi.waitFor(() => expect(cluster).toHaveBeenCalledTimes(1));
+      expect(origin).not.toHaveBeenCalled();
+      expect(addJob).not.toHaveBeenCalled();
+    });
+
+    it('should keep an event as a dead letter only after the last attempt', async () => {
+      const bus = await start(makeStore());
+      bus.on(EventType.USER_REGISTERED, async () => { throw new Error('handler failed'); }, { async: true });
+      const job = { id: '1', data: registered(), opts: { attempts: 3 }, attemptsMade: 1 };
+      await expect(worker('events')(job)).rejects.toThrow('handler failed');
+      expect(addJob).not.toHaveBeenCalled();
+      await expect(worker('events')({ ...job, attemptsMade: 2 })).rejects.toThrow('handler failed');
+      expect(addJob).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(addJob).mock.calls[0][0]).toBe('events-dlq');
+    });
+
+    it('should not keep the caller waiting while Redis is away', async () => {
+      vi.useFakeTimers();
+      try {
+        const bus = await start(makeStore());
+        bus.on(EventType.USER_REGISTERED, vi.fn(), { async: true });
+        let fail!: (error: Error) => void;
+        vi.mocked(addJob).mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+        const published = bus.publish(registered());
+        await vi.advanceTimersByTimeAsync(2000);
+        await published;
+        expect(logger.warn).toHaveBeenCalledWith(expect.anything(), 'Redis not reachable: event is queued when it is back');
+        fail(new Error('closed'));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(logger.error).toHaveBeenCalledWith(expect.anything(), 'Event could not be queued');
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

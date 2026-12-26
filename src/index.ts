@@ -2,10 +2,19 @@ import 'reflect-metadata';
 import { createApp } from './app.js';
 import { config } from './config.js';
 import { logger } from './utils/logger.js';
-import { closeContainer } from './di/index.js';
+import { closeContainer, resolve, TOKENS } from './di/index.js';
 import { initializeTasks, shutdownTasks } from './tasks/index.js';
-import { initializeEventSystem } from './events/index.js';
+import { EventBus, getEventBus, startEventSystem } from './events/index.js';
 import { startRepositoryGRPCServer, startServiceGRPCServer } from './grpc/grpc-server.js';
+
+/** The bus of the DI container: with database and Redis. */
+function productionEventBus(): EventBus {
+  if (!process.env.DATABASE_URL) {
+    logger.error('DATABASE_URL is not set: events are not audited, deduplicated or shared with other instances');
+    return getEventBus();
+  }
+  return resolve<EventBus>(TOKENS.EventBus);
+}
 
 async function main() {
   const app = createApp();
@@ -14,11 +23,10 @@ async function main() {
   const tasksEnabled = await initializeTasks();
   if (tasksEnabled) {
     logger.info('Task system (background jobs, scheduled tasks) enabled');
-
-    // Initialize event system (requires Redis for async events)
-    await initializeEventSystem();
-    logger.info('Event-driven architecture enabled');
   }
+
+  // The audit log needs the database only; the other features start when Redis is configured
+  await startEventSystem(productionEventBus());
 
   const httpServer = app.listen(config.port, config.host, () => {
     logger.info(`HTTP server started on ${config.host}:${config.port}`);
@@ -48,6 +56,7 @@ async function main() {
 
       // Shutdown tasks first (let jobs complete)
       await shutdownTasks();
+      await getEventBus().close();
 
       await closeContainer();
       logger.info('DI Container closed');

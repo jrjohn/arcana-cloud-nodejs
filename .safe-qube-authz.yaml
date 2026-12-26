@@ -4,6 +4,7 @@
 #   GET/PUT /api/v1/users/:userId -> tokenRequired; non-admin only own id, else AuthorizationError (403)
 #   GET     /api/v1/users         -> roleRequired([ADMIN]) (403)
 #   DELETE  /api/v1/users/:userId -> roleRequired([ADMIN]) (403)
+#   GET/POST /api/v1/admin/events[/replay] -> roleRequired([ADMIN]) (403)
 #   no token                      -> 401
 # Register returns {data: {user: {id}, tokens: {accessToken}}}.
 steps:
@@ -39,6 +40,12 @@ checks:
   - name: B cannot delete A's record (admin-only)
     request: {method: DELETE, path: "/api/v1/users/{a_id}", auth: b_token}
     expect: [403, 404]
+  - name: normal user cannot replay events (admin-only)
+    request: {method: POST, path: /api/v1/admin/events/replay, auth: b_token}
+    expect: [403]
+  - name: anonymous cannot read the event queue status
+    request: {method: GET, path: /api/v1/admin/events}
+    expect: [401]
   - name: B cannot verify own account (admin-only endpoint)
     request: {method: POST, path: "/api/v1/users/{b_id}/verify", auth: b_token}
     expect: [403]

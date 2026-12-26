@@ -8,11 +8,14 @@
  * - In-memory fallback when Redis unavailable
  */
 
+import { randomUUID } from 'node:crypto';
 import { injectable, inject } from 'inversify';
 import { Redis } from 'ioredis';
 import { PrismaClient } from '@prisma/client';
 import { DomainEvent } from './domain-events.js';
 import { logger } from '../utils/logger.js';
+import { redactSecrets } from '../utils/redact.js';
+import { TIMED_OUT, waitAtMost } from '../utils/helpers.js';
 import { config } from '../config.js';
 import { TOKENS } from '../di/tokens.js';
 
@@ -20,6 +23,9 @@ import { TOKENS } from '../di/tokens.js';
 const IDEMPOTENCY_TTL = 24 * 60 * 60; // 24 hours in seconds
 const SECURITY_METRICS_TTL = 60 * 60; // 1 hour
 const EVENT_CHANNEL = 'domain-events';
+const SUBSCRIBE_WAIT_MS = 5000;
+/** Prisma: unique constraint failed */
+const DUPLICATE_ROW = 'P2002';
 
 export interface EventStoreConfig {
   enableRedis: boolean;
@@ -41,6 +47,9 @@ export class EventStore {
     rateLimitHits: new Map(),
     failedLogins: new Map()
   };
+  private readonly localAlerts: Map<string, number> = new Map();
+  /** Marks this process as the origin of its pub/sub messages */
+  private readonly instanceId = randomUUID();
   private readonly eventHandlers: ((event: DomainEvent) => void)[] = [];
 
   constructor(
@@ -73,8 +82,9 @@ export class EventStore {
       });
 
       // Separate connection for pub/sub (Redis requires dedicated connection)
+      // No retry limit: the subscription must survive a Redis that is late or restarts.
       this.subscriber = new Redis(config.redisUrl, {
-        maxRetriesPerRequest: 3
+        maxRetriesPerRequest: null
       });
 
       this.subscriber.on('error', (err: Error) => {
@@ -86,48 +96,75 @@ export class EventStore {
     }
   }
 
+  hasRedis(): boolean {
+    return this.redis !== null;
+  }
+
   /**
-   * Check if event has already been processed (idempotency)
+   * Claim an event id (idempotency). Atomic in Redis: of all callers in all instances,
+   * exactly one gets `true` for an id within 24 hours. Without Redis the memory of this
+   * process is used, which covers one instance until it restarts.
    */
-  async isEventProcessed(eventId: string): Promise<boolean> {
+  async claimEvent(eventId: string): Promise<boolean> {
     if (this.redis) {
       try {
-        const exists = await this.redis.exists(`event:processed:${eventId}`);
-        return exists === 1;
+        const reply = await this.redis.set(`event:processed:${eventId}`, '1', 'EX', IDEMPOTENCY_TTL, 'NX');
+        return reply === 'OK';
       } catch (error) {
         logger.error({ err: error }, 'Redis idempotency check failed, using local');
       }
     }
-    return this.localProcessedEvents.has(eventId);
+    if (this.localProcessedEvents.has(eventId)) return false;
+    this.localProcessedEvents.add(eventId);
+    this.trimLocalEvents();
+    return true;
   }
 
   /**
-   * Mark event as processed
+   * Give a claim back, so that an event whose processing failed can be published again
    */
-  async markEventProcessed(eventId: string): Promise<void> {
+  async releaseEvent(eventId: string): Promise<void> {
+    this.localProcessedEvents.delete(eventId);
+    if (!this.redis) return;
+    try {
+      await this.redis.del(`event:processed:${eventId}`);
+    } catch (error) {
+      logger.error({ err: error }, 'Redis idempotency release failed');
+    }
+  }
+
+  /** Trim the local set to prevent a memory leak (oldest first) */
+  private trimLocalEvents(): void {
+    if (this.localProcessedEvents.size <= 10000) return;
+    for (const id of [...this.localProcessedEvents].slice(0, 1000)) {
+      this.localProcessedEvents.delete(id);
+    }
+  }
+
+  /**
+   * True once per hour, IP address and severity: keeps an ongoing attack from raising
+   * one alert per request.
+   */
+  async claimAlert(ipAddress: string, severity: string): Promise<boolean> {
+    const key = `security:alerted:${severity}:${ipAddress}`;
     if (this.redis) {
       try {
-        await this.redis.setex(`event:processed:${eventId}`, IDEMPOTENCY_TTL, '1');
-        return;
+        return await this.redis.set(key, '1', 'EX', SECURITY_METRICS_TTL, 'NX') === 'OK';
       } catch (error) {
-        logger.error({ err: error }, 'Redis mark processed failed, using local');
+        logger.error({ err: error }, 'Redis alert check failed, using local');
       }
     }
-    this.localProcessedEvents.add(eventId);
-    // Trim local set to prevent memory leak
-    if (this.localProcessedEvents.size > 10000) {
-      const iterator = this.localProcessedEvents.values();
-      for (let i = 0; i < 1000; i++) {
-        const first = iterator.next().value;
-        if (first) this.localProcessedEvents.delete(first);
-      }
-    }
+    const last = this.localAlerts.get(key) ?? 0;
+    if (Date.now() - last < SECURITY_METRICS_TTL * 1000) return false;
+    this.localAlerts.set(key, Date.now());
+    return true;
   }
 
   /**
-   * Save audit log entry to database
+   * Save audit log entry to database, without credentials.
+   * Returns false when the entry could not be written; an entry that is already there counts as saved.
    */
-  async saveAuditLog(event: DomainEvent): Promise<void> {
+  async saveAuditLog(event: DomainEvent): Promise<boolean> {
     try {
       await this.prisma.auditLog.create({
         data: {
@@ -136,15 +173,18 @@ export class EventStore {
           eventType: event.type,
           eventVersion: event.version,
           correlationId: event.correlationId,
-          payload: event.payload as object,
+          payload: redactSecrets(event.payload) as object,
           occurredAt: event.occurredAt,
           userId: (event.payload as { userId?: number })?.userId,
           ipAddress: (event.payload as { ipAddress?: string })?.ipAddress
         }
       });
+      return true;
     } catch (error) {
-      // Log but don't fail - audit is non-critical
-      logger.error({ err: error }, 'Failed to save audit log');
+      if ((error as { code?: string }).code === DUPLICATE_ROW) return true;
+      // Never fail the request that raised the event: the event bus retries the write.
+      logger.error({ err: error, eventId: event.eventId }, 'Failed to save audit log');
+      return false;
     }
   }
 
@@ -316,14 +356,15 @@ export class EventStore {
     if (!this.redis) return;
 
     try {
-      await this.redis.publish(EVENT_CHANNEL, JSON.stringify(event));
+      const message = { origin: this.instanceId, event: { ...event, payload: redactSecrets(event.payload) } };
+      await this.redis.publish(EVENT_CHANNEL, JSON.stringify(message));
     } catch (error) {
       logger.error({ err: error }, 'Failed to publish event to Redis channel');
     }
   }
 
   /**
-   * Subscribe to event channel for multi-instance coordination
+   * Subscribe to the events of the other instances. An instance does not get its own events back.
    */
   async subscribeToChannel(handler: (event: DomainEvent) => void): Promise<void> {
     if (!this.subscriber) {
@@ -332,28 +373,36 @@ export class EventStore {
     }
 
     this.eventHandlers.push(handler);
+    this.subscriber.on('message', (channel: string, message: string) => this.receive(channel, message));
 
     try {
-      await this.subscriber.subscribe(EVENT_CHANNEL);
-
-      this.subscriber.on('message', (channel: string, message: string) => {
-        if (channel === EVENT_CHANNEL) {
-          try {
-            const event = JSON.parse(message) as DomainEvent;
-            // Reconstitute Date objects
-            (event as any).occurredAt = new Date(event.occurredAt);
-            for (const eventHandler of this.eventHandlers) {
-              eventHandler(event);
-            }
-          } catch (error) {
-            logger.error({ err: error }, 'Failed to parse event from Redis channel');
-          }
-        }
-      });
-
+      // If Redis is not there yet the command waits in the client and runs when Redis is back.
+      const subscribed = this.subscriber.subscribe(EVENT_CHANNEL);
+      const result = await waitAtMost(subscribed, SUBSCRIBE_WAIT_MS);
+      if (result === TIMED_OUT) {
+        subscribed.catch((err: Error) => logger.error({ err }, 'Failed to subscribe to Redis channel'));
+        logger.warn('Redis not reachable: multi-instance sync starts when it is back');
+        return;
+      }
       logger.info('Subscribed to event channel for multi-instance sync');
     } catch (error) {
       logger.error({ err: error }, 'Failed to subscribe to Redis channel');
+    }
+  }
+
+  private receive(channel: string, message: string): void {
+    if (channel !== EVENT_CHANNEL) return;
+    try {
+      const { origin, event } = JSON.parse(message) as { origin: string; event: DomainEvent };
+      if (origin === this.instanceId) return;
+
+      const received: DomainEvent = { ...event, occurredAt: new Date(event.occurredAt) };
+      logger.debug({ eventId: event.eventId, eventType: event.type }, 'Event received from another instance');
+      for (const eventHandler of this.eventHandlers) {
+        eventHandler(received);
+      }
+    } catch (error) {
+      logger.error({ err: error }, 'Failed to parse event from Redis channel');
     }
   }
 
@@ -366,7 +415,7 @@ export class EventStore {
       this.redis = null;
     }
     if (this.subscriber) {
-      await this.subscriber.quit();
+      this.subscriber.disconnect();
       this.subscriber = null;
     }
   }

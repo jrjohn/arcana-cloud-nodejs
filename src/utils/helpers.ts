@@ -51,3 +51,18 @@ export function parseBoolean(value: string | undefined, defaultValue: boolean = 
 export function calculateTotalPages(total: number, perPage: number): number {
   return Math.ceil(total / perPage);
 }
+
+export const TIMED_OUT = Symbol('timed out');
+
+/** Waits for `work` for at most `ms`; the work itself goes on after that. */
+export async function waitAtMost<T>(work: Promise<T>, ms: number): Promise<T | typeof TIMED_OUT> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<typeof TIMED_OUT>(resolve => {
+    timer = setTimeout(() => resolve(TIMED_OUT), ms);
+  });
+  try {
+    return await Promise.race([work, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

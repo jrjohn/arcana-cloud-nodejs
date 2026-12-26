@@ -6,11 +6,11 @@ RUN npm install @vitest/coverage-v8@^5.0.0
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 RUN npx prisma generate
-COPY tsconfig.json vitest.config.ts ./
+COPY tsconfig.json vitest.config.ts vitest.config.system.ts ./
 COPY src ./src/
 COPY tests ./tests/
-# Shipped compose files and .env.example are checked by tests/unit/signing-secret.test.ts
-COPY docker-compose.yml .env.example ./
+# Checked by tests/unit/signing-secret.test.ts and tests/unit/quick-start.test.ts
+COPY docker-compose.yml .env.example README.md ./
 COPY deploy ./deploy/
 # Run as an unprivileged user (UID/GID 10001) so the image also satisfies a
 # Kubernetes runAsNonRoot / runAsUser: 10001 securityContext.
