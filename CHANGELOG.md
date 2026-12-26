@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.26](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.25...v1.5.26) (2026-12-25)
+
+
+### Bug Fixes
+
+* **security:** require a signing secret at start-up ([#371](https://github.com/jrjohn/arcana-cloud-nodejs/issues/371)) ([be39891](https://github.com/jrjohn/arcana-cloud-nodejs/commit/be398910aeefa900ef61882c3e9ca4d7d5318a56))
+
 ## [1.5.25](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.24...v1.5.25) (2026-12-25)
 
 
