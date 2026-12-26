@@ -10,8 +10,8 @@ import {
 import { UserPublic, CreateUserData, UpdateUserData, UserStatus } from '../../models/user.model.js';
 import { TokenPair, OAuthTokenInfo } from '../../models/oauth-token.model.js';
 import { PaginatedResult } from '../../repository/user.repository.js';
-import { IUserService } from '../../services/user.service.interface.js';
-import { IAuthService } from '../../services/auth.service.interface.js';
+import { type IUserService } from '../../services/user.service.interface.js';
+import { type IAuthService } from '../../services/auth.service.interface.js';
 import { TOKENS } from '../../di/tokens.js';
 
 @injectable()

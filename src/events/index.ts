@@ -15,9 +15,9 @@
 
 // Domain events
 export {
-  DomainEvent,
+  type DomainEvent,
   EventType,
-  EventMetadata,
+  type EventMetadata,
   Events,
   createEvent,
   EventValidationError,
@@ -34,35 +34,35 @@ export {
   RateLimitExceededSchema,
   SecurityAlertSchema,
   // User event payloads
-  UserRegisteredPayload,
-  UserLoggedInPayload,
-  UserLoggedOutPayload,
-  UserUpdatedPayload,
-  UserDeletedPayload,
-  UserVerifiedPayload,
-  UserStatusChangedPayload,
-  PasswordChangedPayload,
-  PasswordResetRequestedPayload,
+  type UserRegisteredPayload,
+  type UserLoggedInPayload,
+  type UserLoggedOutPayload,
+  type UserUpdatedPayload,
+  type UserDeletedPayload,
+  type UserVerifiedPayload,
+  type UserStatusChangedPayload,
+  type PasswordChangedPayload,
+  type PasswordResetRequestedPayload,
   // Token event payloads
-  TokenCreatedPayload,
-  TokenRevokedPayload,
-  TokenRefreshedPayload,
-  AllTokensRevokedPayload,
+  type TokenCreatedPayload,
+  type TokenRevokedPayload,
+  type TokenRefreshedPayload,
+  type AllTokensRevokedPayload,
   // System event payloads
-  RateLimitExceededPayload,
-  SecurityAlertPayload
+  type RateLimitExceededPayload,
+  type SecurityAlertPayload
 } from './domain-events.js';
 
 // Event bus
 export {
   EventBus,
-  EventBusConfig,
-  EventMiddleware,
-  EventQueueStatus,
-  HandlerOptions,
-  HandlerScope,
-  SyncEventHandler,
-  AsyncEventHandler,
+  type EventBusConfig,
+  type EventMiddleware,
+  type EventQueueStatus,
+  type HandlerOptions,
+  type HandlerScope,
+  type SyncEventHandler,
+  type AsyncEventHandler,
   getEventBus,
   initializeEventBus,
   resetEventBus,
@@ -72,8 +72,8 @@ export {
 // Event store
 export {
   EventStore,
-  EventStoreConfig,
-  SecurityMetrics,
+  type EventStoreConfig,
+  type SecurityMetrics,
   getEventStore,
   resetEventStore
 } from './event-store.js';
