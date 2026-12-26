@@ -336,7 +336,7 @@ interface DomainEvent<T> {
 | **DI Integration** | InversifyJS injectable | Container |
 | **Dead Letter Queue** | Failed event recovery by an administrator | BullMQ |
 
-What happens when something fails:
+### When Something Fails
 
 - **MySQL is unreachable**: the request is not affected. The audit entry waits in Redis and is retried
   with growing pauses for about 17 minutes, also after a restart; after that a replay (below) retries it.

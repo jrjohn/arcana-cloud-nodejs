@@ -47,7 +47,7 @@ claims:
     wired:
       - symbol: EventStore
         from: src/di/container.ts
-      - symbol: startEventSystem
+      - symbol: EventBus
         from: src/index.ts
     tests:
       - tests/system/event-system.test.ts
@@ -56,9 +56,9 @@ claims:
   - id: event-audit
     readme: "Persistent event history without passwords and tokens"
     wired:
-      - symbol: startEventSystem
+      - symbol: EventBus
         from: src/index.ts
-      - redactSecrets
+      - EventStore
     tests:
       - handles an event once with two instances, and tells the other instance
       - writes the audit entries of a database outage afterwards, also after a restart
@@ -66,9 +66,10 @@ claims:
   - id: event-security-metrics
     readme: "Rate limit tracking per IP address"
     wired:
-      - symbol: startEventSystem
+      - symbol: EventBus
         from: src/index.ts
-      - reportRejection
+      - symbol: authRateLimiter
+        from: src/controllers/auth.controller.ts
     tests:
       - counts rejected requests in Redis for an hour, once each
       - sends one security alert to the webhook when an address keeps being rejected
@@ -76,7 +77,7 @@ claims:
   - id: event-pubsub
     readme: "Multi-instance event distribution to handlers with `scope: 'cluster'`"
     wired:
-      - symbol: startEventSystem
+      - symbol: EventBus
         from: src/index.ts
       - subscribeToChannel
     tests:
@@ -103,9 +104,10 @@ claims:
   - id: event-dlq
     readme: "Failed event recovery by an administrator"
     wired:
-      - symbol: eventController
-        from: src/app.ts
-      - replayDeadLetterEvents
+      - symbol: EventAdminServiceImpl
+        from: src/di/container.ts
+      - symbol: EventBus
+        from: src/services/impl/event-admin.service.impl.ts
     tests:
       - keeps a failed event through a restart until an administrator replays it
       - rejects callers without a token and users who are not ADMIN
