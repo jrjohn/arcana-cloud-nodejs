@@ -54,7 +54,10 @@ const jobs = async (queue: string, field: string) => {
 };
 const welcomeMails = async (email: string) => (await jobs('background-high', 'data')).filter(data => data.includes(`"to":"${email}"`));
 
-afterEach(async () => {
+afterEach(async context => {
+  if (context.task.result?.state === 'fail') {
+    for (const instance of running) console.error(instance.log.split('\n').filter(line => /"level":"(warn|error)"/.test(line)).join('\n'));
+  }
   await Promise.all(running.splice(0).map(instance => instance.stop()));
   await prisma.auditLog.deleteMany({ where: { eventType: { in: [RATE_LIMITED, 'security.alert'] } } });
   await redis.flushdb();
