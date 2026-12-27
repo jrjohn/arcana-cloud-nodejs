@@ -205,6 +205,18 @@ describe('Event system of the running server', () => {
     expect((await instance.call('POST', '/api/v1/admin/events/replay', { token: admin.token })).status).toBe(503);
   });
 
+  it('answers a registration although Redis refuses to store the job', async () => {
+    const instance = await start();
+    await redis.config('SET', 'min-replicas-to-write', '1'); // every write is refused, as with a full disk
+    try {
+      const user = await register(instance);
+      expect(await audited('user.registered', user.id)).toHaveLength(1);
+      expect(instance.log).toContain('Event could not be queued');
+    } finally {
+      await redis.config('SET', 'min-replicas-to-write', '0');
+    }
+  });
+
   it('works the same in a layered gRPC deployment', async () => {
     const [servicePort, repositoryPort] = [await freePort(), await freePort()];
     const layer = (name: string, env: Record<string, string>) => start({

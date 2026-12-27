@@ -363,6 +363,14 @@ describe('EventBus - Extended Coverage', () => {
       expect(bus.getFeatures()).toEqual({ idempotency: true, pubSub: true, auditLog: true, async: true });
     });
 
+    it('should not fail the request when the queue refuses the event', async () => {
+      const bus = await start(makeStore());
+      bus.on(EventType.USER_REGISTERED, vi.fn(), { async: true });
+      vi.mocked(addJob).mockRejectedValueOnce(new Error('NOREPLICAS'));
+      await expect(bus.publish(registered())).resolves.toBeUndefined();
+      expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ queue: 'events' }), 'Event could not be queued');
+    });
+
     it('should give the claim back when an event cannot be processed', async () => {
       const store = makeStore();
       const bus = await start(store);

@@ -65,6 +65,7 @@ export class Instance {
     this.process = child;
     child.stdout.on('data', chunk => { this.log += chunk; });
     child.stderr.on('data', chunk => { this.log += chunk; });
+    child.once('exit', (code, signal) => { this.log += `\n{"level":"warn","msg":"Server exited: ${signal ?? code}"}\n`; });
     await until('the server to start', async () => {
       if (child.exitCode !== null) throw new Error(`Server exited:\n${this.log}`);
       return fetch(`${this.url}/health`).then(res => res.ok, () => false);

@@ -342,8 +342,8 @@ interface DomainEvent<T> {
   with growing pauses for about 17 minutes, also after a restart; after that a replay (below) retries it.
 - **An async handler fails**: three attempts, then the event is kept in the dead letter queue.
   If an event has several async handlers, it is retried only when all of them fail.
-- **Redis is unreachable or not configured**: the audit log still works, but a failed audit write is only
-  logged. Duplicates and rate limits are tracked per process, and there are no async handlers.
+- **Redis is unreachable, refuses writes or is not configured**: requests and the audit log still work, but a
+  failed audit write is only logged. Duplicates and rate limits are tracked per process, and there are no async handlers.
 
 An administrator replays failed events and audit entries (at most `limit`, default 100, maximum 500):
 

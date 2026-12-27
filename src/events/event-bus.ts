@@ -362,10 +362,12 @@ export class EventBus {
     data: DomainEvent,
     options: { priority?: number; jobId: string }
   ): Promise<void> {
-    const added = addJob(queueName, jobName, data, options);
+    // The request that raised the event has already done its work: it must not fail because of the queue
+    const added = addJob(queueName, jobName, data, options).catch((err: Error) => {
+      logger.error({ err, queue: queueName, eventId: data.eventId }, 'Event could not be queued');
+    });
     if (await waitAtMost(added, ENQUEUE_WAIT_MS) === TIMED_OUT) {
       logger.warn({ queue: queueName, eventId: data.eventId }, 'Redis not reachable: event is queued when it is back');
-      added.catch((err: Error) => logger.error({ err, eventId: data.eventId }, 'Event could not be queued'));
     }
   }
 
