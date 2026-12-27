@@ -321,7 +321,7 @@ interface DomainEvent<T> {
 (*) **Experimental**: the job is queued and processed, but this template has no mail provider: it logs
 `Email not sent` and sends nothing. Add the provider call in `src/tasks/background.tasks.ts`.
 
-`changedBy` in `user.status_changed` is the id of the changed user, not of the administrator.
+`changedBy` in `user.status_changed` is the id of the administrator who made the change; `userId` is the changed user.
 
 ### Event Bus Features
 
@@ -866,8 +866,15 @@ Layered deployments run several processes, so they always need the same explicit
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/health` | Service health check |
-| GET | `/health/ready` | Readiness probe (the process answers; does not check MySQL or Redis) |
-| GET | `/health/live` | Liveness probe |
+| GET | `/health/ready` | Readiness probe: 200 while MySQL and Redis answer, otherwise 503 |
+| GET | `/health/live` | Liveness probe: only the process itself |
+
+`/health/ready` (also `/ready`) names the dependency that is down, and answers within 2 seconds
+even if a dependency hangs, so give the probe `timeoutSeconds: 3` or more. Redis is only checked when
+`REDIS_URL` is set. In a layered deployment each layer checks its own connections, not the next layer.
+Requests still work without Redis (see [When Something Fails](#when-something-fails)), but the instance
+is taken out of the load balancer until Redis is back; use `/health/live` as the readiness probe if you do not
+want that. The health endpoints are not rate limited.
 
 ---
 

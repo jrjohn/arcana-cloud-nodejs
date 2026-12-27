@@ -142,7 +142,7 @@ router.put('/:userId/status',
     try {
       const userId = Number.parseInt(req.params.userId as string);
       const { status } = req.body;
-      const user = await getService().updateUserStatus(userId, status);
+      const user = await getService().updateUserStatus(userId, status, req.user!.id);
       res.json(successResponse(user, 'User status updated successfully', req.requestId));
     } catch (error) {
       next(error);

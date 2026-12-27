@@ -6,6 +6,7 @@ import type { IUserRepository } from '../dao/user.repository.interface.js';
 import type { IAuthService } from '../services/auth.service.interface.js';
 import type { IUserService } from '../services/user.service.interface.js';
 import type { OAuthTokenInfo } from '../models/oauth-token.model.js';
+import { ValidationError } from '../utils/exceptions.js';
 import { toGrpcError } from './grpc-errors.js';
 import { loadInterLayerSecret, requireInterLayerAuth } from './inter-layer-auth.js';
 
@@ -404,9 +405,11 @@ export function startServiceGRPCServer(port: number, onBindError?: (err: Error) 
     UpdateUserStatus: async (call: any, callback: any) => { // NOSONAR typescript:S6544 - async gRPC handler, Promise<void> is safe
       try {
         const userService = resolve<IUserService>(TOKENS.UserService);
+        if (!call.request.changed_by) throw new ValidationError('changed_by is required');
         const user = await userService.updateUserStatus(
           call.request.user_id,
-          call.request.status
+          call.request.status,
+          call.request.changed_by
         );
         callback(null, transformUser(user));
       } catch (e: any) {

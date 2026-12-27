@@ -208,10 +208,10 @@ describe('GRPCServiceCommunicationImpl', () => {
         cb(null, suspendedUser);
       });
 
-      const result = await communication.updateUserStatus(1, UserStatus.SUSPENDED);
+      const result = await communication.updateUserStatus(1, UserStatus.SUSPENDED, 9);
 
       expect(mockClient.UpdateUserStatus).toHaveBeenCalledWith(
-        { user_id: 1, status: UserStatus.SUSPENDED },
+        { user_id: 1, status: UserStatus.SUSPENDED, changed_by: 9 },
         expect.any(Function)
       );
       expect(result.status).toBe(UserStatus.SUSPENDED);

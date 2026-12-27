@@ -48,7 +48,7 @@ export interface ServiceCommunication {
   deleteUser(userId: number): Promise<boolean>;
   changePassword(userId: number, data: ChangePasswordData): Promise<boolean>;
   verifyUser(userId: number): Promise<UserPublic>;
-  updateUserStatus(userId: number, status: UserStatus): Promise<UserPublic>;
+  updateUserStatus(userId: number, status: UserStatus, changedBy: number): Promise<UserPublic>;
 
   login(data: LoginData): Promise<AuthResult>;
   logout(token: string): Promise<boolean>;

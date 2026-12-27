@@ -119,7 +119,8 @@ export class HTTPServiceCommunicationImpl implements ServiceCommunication {
     });
   }
 
-  async updateUserStatus(userId: number, status: UserStatus): Promise<UserPublic> {
+  /** The service layer takes the administrator from the forwarded token, so `changedBy` is not sent. */
+  async updateUserStatus(userId: number, status: UserStatus, _changedBy: number): Promise<UserPublic> {
     return this.executeWithRetry(async (client) => {
       const response = await client.put(`/api/v1/users/${userId}/status`, { status }, { headers: callerHeaders() });
       return response.data.data;

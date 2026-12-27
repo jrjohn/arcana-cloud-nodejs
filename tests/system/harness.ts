@@ -111,17 +111,21 @@ export async function publishEvent(eventId: string, payload: object): Promise<vo
   if (code !== 0) throw new Error(`publish-event.mjs failed:\n${log}`);
 }
 
-/** A TCP proxy in front of the database: closing it makes the database unreachable. */
-export class DatabaseProxy {
-  private readonly target = new URL(databaseUrl);
+/** A TCP proxy in front of the database or Redis: closing it makes the target unreachable. */
+export class DependencyProxy {
+  private readonly target: URL;
   private readonly sockets = new Set<net.Socket>();
   private server?: net.Server;
   private port = 0;
 
+  constructor(targetUrl: string = databaseUrl) {
+    this.target = new URL(targetUrl);
+  }
+
   async open(): Promise<void> {
     this.port ||= await freePort();
     this.server = net.createServer(client => {
-      const upstream = net.connect(Number(this.target.port || 3306), this.target.hostname);
+      const upstream = net.connect(Number(this.target.port || (this.target.protocol === 'redis:' ? 6379 : 3306)), this.target.hostname);
       for (const socket of [client, upstream]) {
         this.sockets.add(socket);
         socket.on('error', () => socket.destroy());
@@ -139,7 +143,7 @@ export class DatabaseProxy {
   }
 
   get url(): string {
-    const url = new URL(databaseUrl);
+    const url = new URL(this.target);
     url.hostname = '127.0.0.1';
     url.port = String(this.port);
     return url.href;

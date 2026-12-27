@@ -85,6 +85,7 @@ message VerifyUserRequest {
 message UpdateUserStatusRequest {
   int32 user_id = 1;
   UserStatus status = 2;
+  int32 changed_by = 3; // required: id of the administrator who makes the change
 }
 
 message LoginRequest {

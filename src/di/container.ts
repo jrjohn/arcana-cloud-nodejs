@@ -29,6 +29,8 @@ import { IAuthService } from '../services/auth.service.interface.js';
 import { UserServiceImpl } from '../services/impl/user.service.impl.js';
 import { IEventAdminService } from '../services/event-admin.service.interface.js';
 import { EventAdminServiceImpl } from '../services/impl/event-admin.service.impl.js';
+import { IReadinessService } from '../services/readiness.service.interface.js';
+import { ReadinessServiceImpl } from '../services/impl/readiness.service.impl.js';
 import { AuthServiceImpl } from '../services/impl/auth.service.impl.js';
 
 // Events
@@ -82,6 +84,7 @@ function createContainer(): Container {
   container.bind<IUserService>(TOKENS.UserService).to(UserServiceImpl).inSingletonScope();
   container.bind<IAuthService>(TOKENS.AuthService).to(AuthServiceImpl).inSingletonScope();
   container.bind<IEventAdminService>(TOKENS.EventAdminService).to(EventAdminServiceImpl).inSingletonScope();
+  container.bind<IReadinessService>(TOKENS.ReadinessService).to(ReadinessServiceImpl).inSingletonScope();
 
   bindEvents(container);
 
@@ -187,6 +190,7 @@ export function resetContainer(): Container {
   container.bind<IUserService>(TOKENS.UserService).to(UserServiceImpl).inSingletonScope();
   container.bind<IAuthService>(TOKENS.AuthService).to(AuthServiceImpl).inSingletonScope();
   container.bind<IEventAdminService>(TOKENS.EventAdminService).to(EventAdminServiceImpl).inSingletonScope();
+  container.bind<IReadinessService>(TOKENS.ReadinessService).to(ReadinessServiceImpl).inSingletonScope();
   bindEvents(container);
 
   return container;

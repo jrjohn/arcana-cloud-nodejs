@@ -139,7 +139,7 @@ export class UserServiceImpl implements IUserService {
     return this.excludePassword(updatedUser);
   }
 
-  async updateUserStatus(id: number, status: UserStatus): Promise<UserPublic> {
+  async updateUserStatus(id: number, status: UserStatus, changedBy: number): Promise<UserPublic> {
     const user = await this.userDao.findById(id);
     if (!user) {
       throw new NotFoundError(USER_NOT_FOUND);
@@ -154,7 +154,7 @@ export class UserServiceImpl implements IUserService {
         userId: id,
         oldStatus,
         newStatus: status,
-        changedBy: id // In real app, get from context
+        changedBy
       })
     );
 

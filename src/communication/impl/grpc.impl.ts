@@ -151,10 +151,10 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
     });
   }
 
-  async updateUserStatus(userId: number, status: UserStatus): Promise<UserPublic> {
+  async updateUserStatus(userId: number, status: UserStatus, changedBy: number): Promise<UserPublic> {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
-      client.UpdateUserStatus({ user_id: userId, status }, (error: Error | null, response: Record<string, unknown>) => {
+      client.UpdateUserStatus({ user_id: userId, status, changed_by: changedBy }, (error: Error | null, response: Record<string, unknown>) => {
         if (error) reject(fromGrpcError(error));
         else resolve(this.transformUser(response));
       });

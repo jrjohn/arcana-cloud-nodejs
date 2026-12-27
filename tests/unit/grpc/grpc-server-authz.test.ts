@@ -27,7 +27,7 @@ const storedToken = {
 };
 
 const authService = { login: vi.fn(), getUserTokens: vi.fn(async () => [storedToken]) };
-const userService = { deleteUser: vi.fn(async () => true) };
+const userService = { deleteUser: vi.fn(async () => true), updateUserStatus: vi.fn(async () => ({ id: 1, status: 'SUSPENDED' })) };
 
 vi.mock('../../../src/di/index.js', () => ({
   TOKENS: { AuthService: 'AuthService', UserService: 'UserService', UserDao: 'UserDao' },
@@ -86,6 +86,16 @@ describe('service-layer gRPC access control', () => {
     md.set('x-internal-auth', k);
     return md;
   };
+
+  it('passes on which administrator changes a status, and refuses a change without one', async () => {
+    await call(client, 'UpdateUserStatus', { user_id: 1, status: 'SUSPENDED', changed_by: 9 }, withKey(SECRET));
+    expect(userService.updateUserStatus).toHaveBeenCalledWith(1, 'SUSPENDED', 9);
+
+    userService.updateUserStatus.mockClear();
+    await expect(call(client, 'UpdateUserStatus', { user_id: 1, status: 'SUSPENDED' }, withKey(SECRET)))
+      .rejects.toMatchObject({ code: grpc.status.INVALID_ARGUMENT });
+    expect(userService.updateUserStatus).not.toHaveBeenCalled();
+  });
 
   it('rejects calls without the shared secret', async () => {
     await expect(call(client, 'DeleteUser', { user_id: 1 })).rejects.toMatchObject({ code: grpc.status.UNAUTHENTICATED });
