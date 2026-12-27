@@ -137,7 +137,7 @@ describe('GRPCServiceCommunicationImpl', () => {
       const createData = { username: 'new', email: 'new@example.com', password: 'Test@1234' };
       const result = await communication.createUser(createData);
 
-      expect(mockClient.CreateUser).toHaveBeenCalledWith(createData, expect.any(Function));
+      expect(mockClient.CreateUser).toHaveBeenCalledWith(expect.objectContaining(createData), expect.any(Function));
       expect(result.username).toBe('testuser');
     });
 
@@ -150,7 +150,7 @@ describe('GRPCServiceCommunicationImpl', () => {
       const result = await communication.updateUser(1, { firstName: 'Updated' });
 
       expect(mockClient.UpdateUser).toHaveBeenCalledWith(
-        { user_id: 1, firstName: 'Updated' },
+        { user_id: 1, first_name: 'Updated' },
         expect.any(Function)
       );
       expect(result.firstName).toBe('Updated');
@@ -296,7 +296,7 @@ describe('GRPCServiceCommunicationImpl', () => {
     });
 
     it('should get user tokens', async () => {
-      const tokens = [{ id: 1, accessToken: 'token' }];
+      const tokens = [{ id: 1, user_id: 1, token_type: 'Bearer' }];
       mockClient.GetUserTokens.mockImplementation((params: unknown, cb: (err: Error | null, res: unknown) => void) => {
         cb(null, { tokens });
       });
@@ -307,7 +307,7 @@ describe('GRPCServiceCommunicationImpl', () => {
         { user_id: 1 },
         expect.any(Function)
       );
-      expect(result).toEqual(tokens);
+      expect(result[0]).toMatchObject({ id: 1, userId: 1, tokenType: 'Bearer', clientName: null });
     });
   });
 
