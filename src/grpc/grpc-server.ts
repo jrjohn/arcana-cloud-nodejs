@@ -6,7 +6,7 @@ import type { IUserRepository } from '../dao/user.repository.interface.js';
 import type { IAuthService } from '../services/auth.service.interface.js';
 import type { IUserService } from '../services/user.service.interface.js';
 import type { OAuthTokenInfo } from '../models/oauth-token.model.js';
-import type { UserStatus } from '../models/user.model.js';
+import type { UserRole, UserStatus } from '../models/user.model.js';
 import { ValidationError } from '../utils/exceptions.js';
 import { fromProtoEnum, toProtoEnum } from './enum-names.js';
 import { toGrpcError } from './grpc-errors.js';
@@ -282,8 +282,8 @@ export function startServiceGRPCServer(port: number, onBindError?: (err: Error) 
         const result = await userService.getUsers({
           page: page || 1,
           perPage: per_page || 20,
-          role: role || undefined,
-          status: status || undefined
+          role: fromProtoEnum<UserRole>('USER_ROLE', role),
+          status: fromProtoEnum<UserStatus>('USER_STATUS', status)
         });
         callback(null, {
           users: result.items.map(transformUser),
@@ -345,7 +345,7 @@ export function startServiceGRPCServer(port: number, onBindError?: (err: Error) 
           firstName: first_name,
           lastName: last_name,
           phone,
-          role
+          role: fromProtoEnum<UserRole>('USER_ROLE', role)
         });
         callback(null, transformUser(user));
       } catch (e: any) {
