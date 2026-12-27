@@ -87,8 +87,10 @@ pipeline {
                     # two branches shared this name and one's `docker rm -f` removed the other's container.
                     TEST_CTR="node-app-test-$(printf '%s' "${BRANCH_NAME}-${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
                     docker rm -f "$TEST_CTR" 2>/dev/null || true
-                    docker compose -f docker-compose.test.yml run --build --name "$TEST_CTR" test
-                    RC=$?
+                    # Removes the MySQL and Redis of the system tests, also after a failure
+                    trap 'docker compose -f docker-compose.test.yml down -v --remove-orphans 2>/dev/null || true' EXIT
+                    RC=0
+                    docker compose -f docker-compose.test.yml run --build --name "$TEST_CTR" test || RC=$?
                     mkdir -p coverage
                     docker cp "$TEST_CTR":/app/coverage/. coverage/ 2>/dev/null || true
                     docker rm -f "$TEST_CTR" 2>/dev/null || true

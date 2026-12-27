@@ -24,7 +24,7 @@
 </p>
 <!-- arch-rank END -->
 
-TypeScript cloud platform template with **InversifyJS dependency injection**, **domain events**, and a Controller → Service → Repository layering that runs in one process or as three containers talking gRPC or HTTP. Every item in the feature tables below is wired into the running server and covered by tests; the machine-checked mapping is [`docs/readme-claims.yaml`](docs/readme-claims.yaml) (arch-qube rule `readme-claims`).
+TypeScript cloud platform template with **InversifyJS dependency injection**, **domain events**, and a Controller → Service → Repository layering that runs in one process or as three containers talking gRPC or HTTP. Every item in the feature tables below is wired into the running server and covered by tests, unless it is marked Experimental; the machine-checked mapping is [`docs/readme-claims.yaml`](docs/readme-claims.yaml) (arch-qube rule `readme-claims`).
 
 ## Start here
 
@@ -265,7 +265,7 @@ graph TB
     AUTH -->|Events| VALID
     USER -->|Events| VALID
     VALID --> IDEMP
-    IDEMP -->|Check| REDIS
+    IDEMP -->|Claim| REDIS
     IDEMP --> PUBLISH
     PUBLISH --> MIDDLEWARE
     PUBLISH -->|Audit Log| MYSQL
@@ -308,27 +308,53 @@ interface DomainEvent<T> {
 
 | Event | Trigger | Handlers | Version |
 |-------|---------|----------|---------|
-| `user.registered` | User registration | Audit, Welcome Email | v1 |
-| `user.logged_in` | Successful login | Audit, Security Metrics | v1 |
+| `user.registered` | User registration | Audit, welcome email job (*) | v1 |
+| `user.logged_in` | Successful login | Audit | v1 |
 | `user.logged_out` | User logout | Audit | v1 |
-| `user.password_changed` | Password change | Audit, Security Alert | v1 |
-| `user.status_changed` | Status update | Audit, Notification | v1 |
-| `token.revoked` | Token revocation | Audit, Security | v1 |
-| `security.alert` | Security event | Audit, Webhook | v1 |
-| `rate_limit.exceeded` | Rate limit hit | Security Metrics | v1 |
+| `user.password_changed` | Password change | Audit, notification email job (*) | v1 |
+| `user.status_changed` | Status update | Audit, notification email job on suspension (*) | v1 |
+| `user.verified` | Verification by an administrator | Audit | v1 |
+| `token.all_revoked` | All tokens of a user revoked | Audit | v1 |
+| `security.rate_limit_exceeded` | Request rejected by a rate limiter (the first 50 per address and window) | Audit, Security Metrics | v1 |
+| `security.alert` | 10 (`high`) and 50 (`critical`) rejected requests of one address, once per hour each | Audit, webhook to `SECURITY_WEBHOOK_URL` | v1 |
+
+(*) **Experimental**: the job is queued and processed, but this template has no mail provider: it logs
+`Email not sent` and sends nothing. Add the provider call in `src/tasks/background.tasks.ts`.
+
+`changedBy` in `user.status_changed` is the id of the changed user, not of the administrator.
 
 ### Event Bus Features
 
 | Feature | Description | Storage |
 |---------|-------------|---------|
-| **Idempotency** | Duplicate event prevention via UUID | Redis (24hr TTL) |
-| **Audit Log** | Persistent event history | MySQL |
-| **Security Metrics** | Rate limit tracking | Redis (1hr TTL) |
-| **Pub/Sub** | Multi-instance event distribution | Redis |
-| **Schema Validation** | Zod validation on publish | In-memory |
-| **Versioning** | Schema evolution support | Event payload |
+| **Idempotency** | Duplicate event prevention via UUID, across instances and restarts | Redis (24hr TTL) |
+| **Audit Log** | Persistent event history without passwords and tokens | MySQL |
+| **Security Metrics** | Rate limit tracking per IP address | Redis (1hr TTL) |
+| **Pub/Sub** | Multi-instance event distribution to handlers with `scope: 'cluster'` | Redis |
+| **Schema Validation** | Zod validation when an event is created | In-memory |
+| **Versioning** | Schema version in every event | Event payload |
 | **DI Integration** | InversifyJS injectable | Container |
-| **Dead Letter Queue** | Failed event recovery | BullMQ |
+| **Dead Letter Queue** | Failed event recovery by an administrator | BullMQ |
+
+### When Something Fails
+
+- **MySQL is unreachable**: the request is not affected. The audit entry waits in Redis and is retried
+  with growing pauses for about 17 minutes, also after a restart; after that a replay (below) retries it.
+- **An async handler fails**: three attempts, then the event is kept in the dead letter queue.
+  If an event has several async handlers, it is retried only when all of them fail.
+- **Redis is unreachable, refuses writes or is not configured**: requests and the audit log still work, but a
+  failed audit write is only logged. Duplicates and rate limits are tracked per process, and there are no async handlers.
+
+An administrator replays failed events and audit entries (at most `limit`, default 100, maximum 500):
+
+```bash
+curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:3000/api/v1/admin/events
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:3000/api/v1/admin/events/replay?limit=100"
+```
+
+A sync handler runs once, in the instance that published the event. With `scope: 'cluster'` it runs in
+every instance, for example to clear a local cache; it gets the event without credentials.
+Async handlers run in one of the instances.
 
 ### Usage Example
 
@@ -361,9 +387,12 @@ const { items, total } = await queryAuditLogAsync({
   limit: 100
 });
 
-// Get security metrics from Redis
+// Get security metrics from Redis (last hour)
 const metrics = await getSecurityMetricsAsync();
 console.log('Rate limit violations:', metrics.rateLimitHits);
+
+// React in every instance, e.g. clear a local cache
+getEventBus().on('user.status_changed', (event) => cache.delete(event.payload.userId), { scope: 'cluster' });
 ```
 
 ---
@@ -413,8 +442,9 @@ graph TB
 | **Layered** | 3 | gRPC or HTTP | Per-layer | Medium Scale (private network only) |
 | **Kubernetes** | 3 layer Deployments | gRPC | Per-layer | Validated on a kind cluster in CI (`deployment/kubernetes/ci/kind-ci-grpc.yaml`); no production HA manifests or service mesh are provided |
 
-The layer-to-layer gRPC/HTTP endpoints do not authenticate the caller: keep the service and
-repository ports on a private network.
+gRPC between the layers requires `GRPC_SHARED_SECRET` (the same value, 32 characters or more, in all
+three processes), but is not encrypted; HTTP between the layers forwards the caller's access token.
+Keep the service and repository ports on a private network.
 
 ---
 
@@ -454,6 +484,14 @@ npm run test:integration
 # Run database tests
 npm run test:db
 
+# Run system tests: they start the compiled server against a real MySQL and Redis; both must be empty
+SYSTEM_TEST_DATABASE_URL="mysql://user:pass@localhost:3306/system_test?allowPublicKeyRetrieval=true" \
+SYSTEM_TEST_REDIS_URL="redis://localhost:6379/9" npm run test:system
+
+# Run what CI runs (unit, integration and system tests), with its own MySQL and Redis
+docker compose -f docker-compose.test.yml run --build --rm test
+docker compose -f docker-compose.test.yml down -v
+
 # Run with coverage
 npm run test:coverage
 
@@ -475,9 +513,8 @@ sequenceDiagram
     participant AUTH as Auth Service
     participant REPO as Repository
     participant DB as MySQL
-    participant REDIS as Redis
 
-    C->>CTRL: POST /api/auth/login
+    C->>CTRL: POST /api/v1/auth/login
     CTRL->>CTRL: Validate Request (Zod)
     CTRL->>AUTH: login(credentials)
     AUTH->>REPO: findByEmail(email)
@@ -488,7 +525,7 @@ sequenceDiagram
     AUTH->>AUTH: Generate JWT Tokens
     AUTH->>REPO: createToken(tokenData)
     REPO->>DB: INSERT INTO oauth_tokens
-    AUTH->>REDIS: Cache Session
+    AUTH->>DB: Audit user.logged_in
     AUTH-->>CTRL: AuthResult
     CTRL-->>C: { user, tokens }
 ```
@@ -505,7 +542,7 @@ sequenceDiagram
     participant REPO as Repository
     participant DB as MySQL
 
-    C->>CTRL: GET /api/users/:id
+    C->>CTRL: GET /api/v1/users/:id
     Note over CTRL: Authorization: Bearer <token>
     CTRL->>MW: tokenRequired()
     MW->>MW: Verify JWT
@@ -600,7 +637,7 @@ graph LR
 | **RPC** | @grpc/grpc-js | 1.12+ | gRPC communication |
 | **ORM** | Prisma | 7.x | Type-safe database access |
 | **Database** | MySQL | 8.0 | Primary data store |
-| **Cache** | Redis | 7.x | Sessions, queues, locks |
+| **Cache** | Redis | 7.x | Queues, locks, event state |
 | **Validation** | Zod | 4.x | Runtime type validation |
 | **Auth** | jsonwebtoken | 9.x | JWT authentication |
 | **Jobs** | BullMQ | 5.x | Distributed job queues |
@@ -699,8 +736,9 @@ arcana-cloud-nodejs/
 │   │   ├── communication/        # Communication tests
 │   │   ├── events/               # Event system tests (32 tests)
 │   │   └── middleware/           # Middleware tests
-│   └── integration/              # Integration tests (60 tests)
-├── prisma/                       # Database schema & migrations
+│   ├── integration/              # Integration tests (60 tests)
+│   └── system/                   # Compiled server with real MySQL and Redis
+├── prisma/                       # Database schema
 ├── vitest.config.ts              # Vitest configuration
 ├── vitest.config.db.ts           # Database test configuration
 └── package.json                  # Dependencies & scripts
@@ -724,35 +762,40 @@ cd arcana-cloud-nodejs
 
 # Install dependencies
 npm install
+npx prisma generate
 
 # Setup environment
 cp .env.example .env
 echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env   # no default; the compose files read it too
 
-# Start database
-docker compose up -d db redis
+# Start database and wait until it is ready
+docker compose up -d --wait db redis
 
-# Run migrations
-npx prisma migrate deploy
+# Create the tables (this template has no migration files; add them with `npx prisma migrate dev`)
+npx prisma db push
 
 # Start development server
 npm run dev
 ```
 
+The API is at http://localhost:3000/health. To run the compiled server instead: `npm run build && npm start`.
+
 ### Docker Deployments
 
 ```bash
-# Monolithic (development)
+# Monolithic: builds the image, creates the tables, starts the server on port 3000
 npm run docker:dev
 
-# Layered (gRPC)
+# Layered (gRPC): needs a second secret; stop the monolithic one first (same port)
+docker compose down
+echo "GRPC_SHARED_SECRET=$(openssl rand -hex 32)" >> .env
 npm run docker:layered
 
 # Run benchmarks
 npm run docker:benchmark
 
-# Or use docker-compose directly
-docker compose -f deploy/docker/docker-compose.layered.yml up -d
+# Or use docker compose directly
+docker compose --env-file .env -f deploy/docker/docker-compose.layered.yml up -d
 ```
 
 ---
@@ -781,6 +824,10 @@ REPOSITORY_URLS=localhost:50052        # Repository layer gRPC
 JWT_SECRET=                            # JWT signing key, no default: openssl rand -hex 32
 JWT_ACCESS_EXPIRES_IN=1h               # Access token TTL
 JWT_REFRESH_EXPIRES_IN=30d             # Refresh token TTL
+GRPC_SHARED_SECRET=                    # Layered gRPC only: shared by the layers, 32 characters or more
+
+// Events
+SECURITY_WEBHOOK_URL=                  # Optional: receives security alerts (POST, JSON)
 ```
 
 The server does not start when `JWT_SECRET` is missing, shorter than 32 characters (64 with
@@ -795,25 +842,31 @@ Layered deployments run several processes, so they always need the same explicit
 ### Authentication
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/auth/register` | Register new user |
-| POST | `/api/auth/login` | Login & get tokens |
-| POST | `/api/auth/logout` | Revoke current token |
-| POST | `/api/auth/refresh` | Refresh access token |
+| POST | `/api/v1/auth/register` | Register new user |
+| POST | `/api/v1/auth/login` | Login & get tokens |
+| POST | `/api/v1/auth/logout` | Revoke current token |
+| POST | `/api/v1/auth/refresh` | Refresh access token |
 
 ### Users (Protected)
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/users` | List users (paginated) |
-| GET | `/api/users/:id` | Get user by ID |
-| PUT | `/api/users/:id` | Update user |
-| DELETE | `/api/users/:id` | Delete user |
-| PUT | `/api/users/:id/password` | Change password |
+| GET | `/api/v1/users` | List users (paginated) |
+| GET | `/api/v1/users/:id` | Get user by ID |
+| PUT | `/api/v1/users/:id` | Update user |
+| DELETE | `/api/v1/users/:id` | Delete user |
+| PUT | `/api/v1/users/:id/password` | Change password |
+
+### Events (ADMIN only)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/admin/events` | Pending events, dead letters, failed audit entries |
+| POST | `/api/v1/admin/events/replay` | Replay dead letters and failed audit entries |
 
 ### Health
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/health` | Service health check |
-| GET | `/health/ready` | Readiness probe |
+| GET | `/health/ready` | Readiness probe (the process answers; does not check MySQL or Redis) |
 | GET | `/health/live` | Liveness probe |
 
 ---

@@ -8,6 +8,7 @@
 import { DomainEvent } from '../domain-events.js';
 import { getEventBus } from '../event-bus.js';
 import { addToInMemoryAuditLog } from './audit.queries.js';
+import { redactSecrets } from '../../utils/redact.js';
 import { logger } from '../../utils/logger.js';
 
 /**
@@ -15,15 +16,14 @@ import { logger } from '../../utils/logger.js';
  * Primary audit logging is done by EventBus via EventStore when available.
  * This handler provides:
  * 1. Structured logging for external systems
- * 2. In-memory fallback for testing
+ * 2. A recent-events view in the memory of every instance, also used without a database
  */
 export function registerAuditHandler(): void {
   const eventBus = getEventBus();
 
-  // Global handler to log all events (sync for immediate logging)
+  // Recent events of all instances
   eventBus.onAll(
     (event: DomainEvent) => {
-      // Add to in-memory log for backward compatibility and testing
       addToInMemoryAuditLog({
         id: `audit-${event.eventId}`,
         eventId: event.eventId,
@@ -31,11 +31,16 @@ export function registerAuditHandler(): void {
         eventVersion: event.version,
         occurredAt: event.occurredAt,
         correlationId: event.correlationId,
-        payload: event.payload,
+        payload: redactSecrets(event.payload),
         processedAt: new Date()
       });
+    },
+    { priority: -10, scope: 'cluster' }
+  );
 
-      // Log to structured logger for external systems (ELK, Datadog, etc.)
+  // Structured log for external systems (ELK, Datadog, etc.): one line per event, not per instance
+  eventBus.onAll(
+    (event: DomainEvent) => {
       logger.info({
         eventId: event.eventId,
         eventType: event.type,
@@ -45,7 +50,7 @@ export function registerAuditHandler(): void {
         occurredAt: event.occurredAt
       }, 'Audit event');
     },
-    { async: false, priority: -10 } // Low priority, run after other handlers, sync for immediate audit
+    { priority: -10 } // run after the other handlers
   );
 
   logger.info('Audit event handler registered');

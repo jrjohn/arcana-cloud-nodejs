@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   controller:
     build:
@@ -11,11 +9,15 @@ services:
       - DEPLOYMENT_MODE=layered
       - DEPLOYMENT_LAYER=controller
       - COMMUNICATION_PROTOCOL=grpc
+      # The controller checks access tokens itself
+      - DATABASE_URL=mysql://arcana:arcana_pass@db:3306/arcana_cloud?allowPublicKeyRetrieval=true
+      - REDIS_URL=redis://redis:6379
       - SERVICE_URLS=service:50051
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}
       - GRPC_SHARED_SECRET=${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>= 32 chars)}
     depends_on:
       - service
+      - redis
     restart: unless-stopped
 
   service:
@@ -26,17 +28,18 @@ services:
     expose:
       - "50051"
     environment:
-      - PORT=50051
+      - GRPC_PORT=50051
+      - REDIS_URL=redis://redis:6379
       - DEPLOYMENT_MODE=layered
       - DEPLOYMENT_LAYER=service
       - COMMUNICATION_PROTOCOL=grpc
       - REPOSITORY_URLS=repository:50052
-      - DATABASE_URL=mysql://arcana:arcana_pass@db:3306/arcana_cloud
+      - DATABASE_URL=mysql://arcana:arcana_pass@db:3306/arcana_cloud?allowPublicKeyRetrieval=true
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}
       - GRPC_SHARED_SECRET=${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>= 32 chars)}
     depends_on:
       - repository
-      - db
+      - redis
     restart: unless-stopped
 
   repository:
@@ -47,15 +50,35 @@ services:
     expose:
       - "50052"
     environment:
-      - PORT=50052
+      - GRPC_PORT=50052
+      - REDIS_URL=redis://redis:6379
       - DEPLOYMENT_MODE=layered
       - DEPLOYMENT_LAYER=repository
-      - DATABASE_URL=mysql://arcana:arcana_pass@db:3306/arcana_cloud
+      - COMMUNICATION_PROTOCOL=grpc
+      - DATABASE_URL=mysql://arcana:arcana_pass@db:3306/arcana_cloud?allowPublicKeyRetrieval=true
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}
       - GRPC_SHARED_SECRET=${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>= 32 chars)}
     depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  # Creates or updates the tables, then exits
+  migrate:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.repository
+    command: ["./node_modules/.bin/prisma", "db", "push"]
+    environment:
+      - DATABASE_URL=mysql://arcana:arcana_pass@db:3306/arcana_cloud?allowPublicKeyRetrieval=true
+    depends_on:
       db:
         condition: service_healthy
+
+  redis:
+    image: redis:8-alpine
     restart: unless-stopped
 
   db:
@@ -68,10 +91,10 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"] # TCP: not answered during the first-run setup
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 12
     restart: unless-stopped
 
 volumes:

@@ -6,6 +6,7 @@ import type { IUserRepository } from '../dao/user.repository.interface.js';
 import type { IAuthService } from '../services/auth.service.interface.js';
 import type { IUserService } from '../services/user.service.interface.js';
 import type { OAuthTokenInfo } from '../models/oauth-token.model.js';
+import { toGrpcError } from './grpc-errors.js';
 import { loadInterLayerSecret, requireInterLayerAuth } from './inter-layer-auth.js';
 
 const LOADER_OPTIONS = {
@@ -20,7 +21,7 @@ const LOADER_OPTIONS = {
 // Repository gRPC Server
 // ---------------------------------------------------------------------------
 
-export function startRepositoryGRPCServer(port: number): grpc.Server {
+export function startRepositoryGRPCServer(port: number, onBindError?: (err: Error) => void): grpc.Server {
   const secret = loadInterLayerSecret();
   const packageDef = protoLoader.loadSync(
     './src/grpc/protos/repository_service.proto',
@@ -50,7 +51,7 @@ export function startRepositoryGRPCServer(port: number): grpc.Server {
           callback(null, { data: JSON.stringify([]) });
         }
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -65,7 +66,7 @@ export function startRepositoryGRPCServer(port: number): grpc.Server {
           callback(null, { data: '', found: false });
         }
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -81,7 +82,7 @@ export function startRepositoryGRPCServer(port: number): grpc.Server {
           callback({ code: grpc.status.UNIMPLEMENTED, message: 'Entity not supported' });
         }
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -97,7 +98,7 @@ export function startRepositoryGRPCServer(port: number): grpc.Server {
           callback({ code: grpc.status.UNIMPLEMENTED, message: 'Entity not supported' });
         }
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -112,7 +113,7 @@ export function startRepositoryGRPCServer(port: number): grpc.Server {
           callback({ code: grpc.status.UNIMPLEMENTED, message: 'Entity not supported' });
         }
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -128,7 +129,7 @@ export function startRepositoryGRPCServer(port: number): grpc.Server {
           callback(null, { count: 0 });
         }
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
   }, secret));
@@ -139,6 +140,7 @@ export function startRepositoryGRPCServer(port: number): grpc.Server {
     (err, boundPort) => {
       if (err) {
         logger.error({ err }, 'Repository gRPC server failed to bind');
+        onBindError?.(err);
         return;
       }
       logger.info(`Repository gRPC server listening on port ${boundPort}`);
@@ -152,7 +154,7 @@ export function startRepositoryGRPCServer(port: number): grpc.Server {
 // Service gRPC Server
 // ---------------------------------------------------------------------------
 
-export function startServiceGRPCServer(port: number): grpc.Server {
+export function startServiceGRPCServer(port: number, onBindError?: (err: Error) => void): grpc.Server {
   const secret = loadInterLayerSecret();
   const packageDef = protoLoader.loadSync(
     './src/grpc/protos/user_service.proto',
@@ -221,7 +223,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
           }
         });
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -246,7 +248,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
           }
         });
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -256,7 +258,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
         const user = await authService.validateToken(call.request.token);
         callback(null, { user: transformUser(user) });
       } catch (e: any) {
-        callback({ code: grpc.status.UNAUTHENTICATED, message: e.message });
+        callback(toGrpcError(e, grpc.status.UNAUTHENTICATED));
       }
     },
 
@@ -266,7 +268,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
         const success = await authService.logout(call.request.token);
         callback(null, { success });
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -290,7 +292,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
           }
         });
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -300,7 +302,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
         const user = await userService.getUserById(call.request.user_id);
         callback(null, transformUser(user));
       } catch (e: any) {
-        callback({ code: grpc.status.NOT_FOUND, message: e.message });
+        callback(toGrpcError(e, grpc.status.NOT_FOUND));
       }
     },
 
@@ -315,7 +317,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
           token_type: tokens.tokenType
         });
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -325,7 +327,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
         const count = await authService.revokeAllTokens(call.request.user_id);
         callback(null, { count });
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -344,7 +346,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
         });
         callback(null, transformUser(user));
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -361,7 +363,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
         });
         callback(null, transformUser(user));
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -371,7 +373,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
         const success = await userService.deleteUser(call.request.user_id);
         callback(null, { success, message: success ? 'Deleted' : 'Not found' });
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -385,7 +387,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
         );
         callback(null, { success, message: success ? 'Changed' : 'Failed' });
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -395,7 +397,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
         const user = await userService.verifyUser(call.request.user_id);
         callback(null, transformUser(user));
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -408,7 +410,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
         );
         callback(null, transformUser(user));
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
 
@@ -418,7 +420,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
         const tokens = await authService.getUserTokens(call.request.user_id);
         callback(null, { tokens: tokens.map(transformToken) });
       } catch (e: any) {
-        callback({ code: grpc.status.INTERNAL, message: e.message });
+        callback(toGrpcError(e));
       }
     },
   }, secret));
@@ -429,6 +431,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
     (err, boundPort) => {
       if (err) {
         logger.error({ err }, 'Service gRPC server failed to bind');
+        onBindError?.(err);
         return;
       }
       logger.info(`Service gRPC server listening on port ${boundPort}`);

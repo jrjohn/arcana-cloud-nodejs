@@ -125,6 +125,14 @@ export function buildOpenApiDocument(version = '1.0.0'): JsonObject {
       '/api/v1/users/{userId}/status': {
         parameters: [userIdParam],
         put: op('Set user status (admin)', 'users', { security: bearer, requestBody: jsonBody(UpdateStatusSchema) })
+      },
+
+      '/api/v1/admin/events': { get: op('Event queue status (admin)', 'admin', { security: bearer }) },
+      '/api/v1/admin/events/replay': {
+        post: op('Replay dead letter events and failed audit entries (admin)', 'admin', {
+          security: bearer,
+          parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 500 } }]
+        })
       }
     }
   };

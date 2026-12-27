@@ -20,6 +20,7 @@ export const TOKENS = {
   // Services
   UserService: Symbol.for('UserService'),
   AuthService: Symbol.for('AuthService'),
+  EventAdminService: Symbol.for('EventAdminService'),
 
   // Communication Layer
   ServiceCommunication: Symbol.for('ServiceCommunication'),

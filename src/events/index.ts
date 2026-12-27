@@ -15,9 +15,9 @@
 
 // Domain events
 export {
-  DomainEvent,
+  type DomainEvent,
   EventType,
-  EventMetadata,
+  type EventMetadata,
   Events,
   createEvent,
   EventValidationError,
@@ -34,32 +34,35 @@ export {
   RateLimitExceededSchema,
   SecurityAlertSchema,
   // User event payloads
-  UserRegisteredPayload,
-  UserLoggedInPayload,
-  UserLoggedOutPayload,
-  UserUpdatedPayload,
-  UserDeletedPayload,
-  UserVerifiedPayload,
-  UserStatusChangedPayload,
-  PasswordChangedPayload,
-  PasswordResetRequestedPayload,
+  type UserRegisteredPayload,
+  type UserLoggedInPayload,
+  type UserLoggedOutPayload,
+  type UserUpdatedPayload,
+  type UserDeletedPayload,
+  type UserVerifiedPayload,
+  type UserStatusChangedPayload,
+  type PasswordChangedPayload,
+  type PasswordResetRequestedPayload,
   // Token event payloads
-  TokenCreatedPayload,
-  TokenRevokedPayload,
-  TokenRefreshedPayload,
-  AllTokensRevokedPayload,
+  type TokenCreatedPayload,
+  type TokenRevokedPayload,
+  type TokenRefreshedPayload,
+  type AllTokensRevokedPayload,
   // System event payloads
-  RateLimitExceededPayload,
-  SecurityAlertPayload
+  type RateLimitExceededPayload,
+  type SecurityAlertPayload
 } from './domain-events.js';
 
 // Event bus
 export {
   EventBus,
-  EventBusConfig,
-  EventMiddleware,
-  SyncEventHandler,
-  AsyncEventHandler,
+  type EventBusConfig,
+  type EventMiddleware,
+  type EventQueueStatus,
+  type HandlerOptions,
+  type HandlerScope,
+  type SyncEventHandler,
+  type AsyncEventHandler,
   getEventBus,
   initializeEventBus,
   resetEventBus,
@@ -69,8 +72,8 @@ export {
 // Event store
 export {
   EventStore,
-  EventStoreConfig,
-  SecurityMetrics,
+  type EventStoreConfig,
+  type SecurityMetrics,
   getEventStore,
   resetEventStore
 } from './event-store.js';
@@ -96,19 +99,30 @@ export {
 
 // Convenience function to initialize the entire event system
 import { PrismaClient } from '@prisma/client';
-import { initializeEventBus, EventBusConfig } from './event-bus.js';
+import { EventBus, EventBusConfig, getEventBus, setEventBusInstance } from './event-bus.js';
 import { registerAllHandlers } from './handlers/index.js';
 import { logger } from '../utils/logger.js';
 
+/**
+ * Start the event system on the given bus. The server passes the bus of the DI container,
+ * which has the database and Redis (see src/index.ts).
+ * Handlers come first: the queue worker may find events that wait since the last shutdown.
+ */
+export async function startEventSystem(eventBus: EventBus): Promise<void> {
+  setEventBusInstance(eventBus);
+  registerAllHandlers();
+  await eventBus.initialize();
+  logger.info(eventBus.getFeatures(), 'Event system initialized');
+}
+
+/**
+ * Create a new bus and start the event system on it. Without `prisma` the bus works in this
+ * process only: no idempotency, audit log, metrics in Redis or multi-instance sync.
+ */
 export async function initializeEventSystem(
   config?: Partial<EventBusConfig>,
   prisma?: PrismaClient
 ): Promise<void> {
-  await initializeEventBus(config, prisma);
-  registerAllHandlers();
-  logger.info({
-    idempotency: config?.enableIdempotency ?? true,
-    pubSub: config?.enablePubSub ?? true,
-    auditLog: config?.enableAuditLog ?? true
-  }, 'Event system initialized');
+  await getEventBus().close();
+  await startEventSystem(new EventBus(prisma, config));
 }

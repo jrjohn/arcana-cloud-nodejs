@@ -4,8 +4,8 @@
  * Features:
  * - Synchronous event handlers (in-process)
  * - Asynchronous event handlers (via BullMQ)
- * - Idempotency checking via Redis
- * - Event persistence via database
+ * - Idempotency via an atomic claim in Redis
+ * - Event persistence via database, retried through a queue while the database is away
  * - Redis pub/sub for multi-instance coordination
  * - Event filtering and middleware
  * - DI-integrated with InversifyJS
@@ -18,17 +18,45 @@ import { DomainEvent, EventType } from './domain-events.js';
 import { EventStore } from './event-store.js';
 import { createQueue, createWorker, addJob, queues } from '../tasks/queue.js';
 import { logger } from '../utils/logger.js';
+import { redactSecrets } from '../utils/redact.js';
+import { TIMED_OUT, waitAtMost } from '../utils/helpers.js';
 import { TOKENS } from '../di/tokens.js';
 
 // Event handler types
 export type SyncEventHandler<T = unknown> = (event: DomainEvent<T>) => void | Promise<void>;
 export type AsyncEventHandler<T = unknown> = (event: DomainEvent<T>) => Promise<void>;
 
+/**
+ * Where a sync handler runs:
+ * - `origin` (default): once, in the instance that published the event
+ * - `cluster`: in every instance, for state each process keeps for itself (caches, in-memory views)
+ * Async handlers always run once, in whichever instance takes the job.
+ */
+export type HandlerScope = 'origin' | 'cluster';
+
+export interface HandlerOptions {
+  async?: boolean;
+  priority?: number;
+  scope?: HandlerScope;
+}
+
+export interface EventQueueStatus {
+  pendingEvents: number;
+  deadLetterEvents: number;
+  failedAuditWrites: number;
+}
+
+/** A request must not hang while Redis is away; the queued command is sent when it is back. */
+const ENQUEUE_WAIT_MS = 2000;
+/** Exponential from 1 s: the last retry comes about 17 minutes after the first failure. */
+const AUDIT_ATTEMPTS = 11;
+
 // Handler registration
 interface HandlerRegistration<T = unknown> {
   handler: SyncEventHandler<T> | AsyncEventHandler<T>;
   async: boolean;
   priority: number;
+  scope: HandlerScope;
 }
 
 // Event bus configuration
@@ -71,7 +99,8 @@ export class EventBus {
 
   constructor(
     @inject(TOKENS.PrismaClient) @optional() private readonly prisma?: PrismaClient,
-    config: Partial<EventBusConfig> = {}
+    config: Partial<EventBusConfig> = {},
+    private readonly injectedStore?: EventStore
   ) {
     this.config = { ...defaultConfig, ...config };
   }
@@ -92,14 +121,14 @@ export class EventBus {
 
     // Initialize EventStore if Prisma is available
     if (this.prisma) {
-      this.eventStore = new EventStore(this.prisma);
+      this.eventStore = this.injectedStore ?? new EventStore(this.prisma);
 
       // Subscribe to Redis pub/sub for multi-instance sync
       if (this.config.enablePubSub) {
         await this.eventStore.subscribeToChannel((event) => {
-          // Process event from other instances (skip idempotency for local handlers)
-          this.processLocalHandlers(event).catch((err) => {
-            logger.error('Failed to process pub/sub event:', err);
+          // The publishing instance did the audit, the counting and the queueing
+          this.runSyncHandlers(event, h => h.scope === 'cluster').catch((err) => {
+            logger.error({ err }, 'Failed to process pub/sub event');
           });
         });
       }
@@ -126,6 +155,8 @@ export class EventBus {
             removeOnFail: false
           }
         });
+
+        this.startAuditRetries();
 
         // Create worker for async events
         createWorker<DomainEvent>(
@@ -158,12 +189,13 @@ export class EventBus {
   on<T>(
     eventType: EventType | string,
     handler: SyncEventHandler<T>,
-    options: { async?: boolean; priority?: number } = {}
+    options: HandlerOptions = {}
   ): this {
     const registration: HandlerRegistration<T> = {
       handler,
       async: options.async ?? false,
-      priority: options.priority ?? 0
+      priority: options.priority ?? 0,
+      scope: options.scope ?? 'origin'
     };
 
     const handlers = this.handlers.get(eventType) || [];
@@ -181,12 +213,13 @@ export class EventBus {
    */
   onAll<T>(
     handler: SyncEventHandler<T>,
-    options: { async?: boolean; priority?: number } = {}
+    options: HandlerOptions = {}
   ): this {
     const registration: HandlerRegistration<T> = {
       handler,
       async: options.async ?? false,
-      priority: options.priority ?? 0
+      priority: options.priority ?? 0,
+      scope: options.scope ?? 'origin'
     };
 
     this.globalHandlers.push(registration as HandlerRegistration);
@@ -215,61 +248,64 @@ export class EventBus {
   async publish<T>(event: DomainEvent<T>): Promise<void> {
     logger.debug({ eventId: event.eventId, version: event.version, correlationId: event.correlationId }, `Publishing event: ${event.type}`);
 
-    // Idempotency check
-    if (this.config.enableIdempotency && this.eventStore) {
-      const isProcessed = await this.eventStore.isEventProcessed(event.eventId);
-      if (isProcessed) {
-        logger.debug(`Event already processed, skipping: ${event.eventId}`);
-        return;
-      }
+    const claimed = this.config.enableIdempotency && this.eventStore !== null;
+    if (claimed && !(await this.eventStore!.claimEvent(event.eventId))) {
+      logger.debug(`Event already processed, skipping: ${event.eventId}`);
+      return;
     }
 
-    // Execute middleware chain
-    await this.executeMiddleware(event, async () => {
-      // Save to audit log
-      if (this.config.enableAuditLog && this.eventStore) {
-        await this.eventStore.saveAuditLog(event);
-      }
+    try {
+      await this.executeMiddleware(event, () => this.dispatch(event));
+    } catch (error) {
+      if (claimed) await this.eventStore?.releaseEvent(event.eventId);
+      throw error;
+    }
+  }
 
-      // Mark as processed (idempotency)
-      if (this.config.enableIdempotency && this.eventStore) {
-        await this.eventStore.markEventProcessed(event.eventId);
-      }
+  /**
+   * Everything that happens once per event, in the publishing instance
+   */
+  private async dispatch(event: DomainEvent): Promise<void> {
+    if (this.config.enableAuditLog && this.eventStore && !(await this.eventStore.saveAuditLog(event))) {
+      await this.queueAuditRetry(event);
+    }
 
-      // Publish to Redis pub/sub for other instances
-      if (this.config.enablePubSub && this.eventStore) {
-        await this.eventStore.publishToChannel(event);
-      }
+    // Publish to Redis pub/sub for other instances
+    if (this.config.enablePubSub && this.eventStore) {
+      await this.eventStore.publishToChannel(event);
+    }
 
-      // Process handlers
-      await this.processLocalHandlers(event);
-    });
+    // Process handlers
+    await this.processLocalHandlers(event);
   }
 
   /**
    * Process handlers for an event
    */
   private async processLocalHandlers<T>(event: DomainEvent<T>): Promise<void> {
-    // Get handlers for this event type
-    const typeHandlers = this.handlers.get(event.type) || [];
-    const allHandlers = [...typeHandlers, ...this.globalHandlers];
+    await this.runSyncHandlers(event);
 
-    // Separate sync and async handlers
-    const syncHandlers = allHandlers.filter(h => !h.async);
-    const asyncHandlers = allHandlers.filter(h => h.async);
+    // Queue async handlers
+    if (this.handlersFor(event.type).some(h => h.async) && this.config.enableAsync) {
+      await this.queueAsyncEvent(event);
+    }
+  }
 
-    // Execute sync handlers immediately
+  private handlersFor(eventType: string): HandlerRegistration[] {
+    return [...(this.handlers.get(eventType) || []), ...this.globalHandlers];
+  }
+
+  private async runSyncHandlers(
+    event: DomainEvent,
+    include: (registration: HandlerRegistration) => boolean = () => true
+  ): Promise<void> {
+    const syncHandlers = this.handlersFor(event.type).filter(h => !h.async && include(h));
     for (const registration of syncHandlers) {
       try {
         await registration.handler(event);
       } catch (error) {
         logger.error({ err: error }, `Sync handler failed for event: ${event.type}`);
       }
-    }
-
-    // Queue async handlers
-    if (asyncHandlers.length > 0 && this.config.enableAsync) {
-      await this.queueAsyncEvent(event);
     }
   }
 
@@ -278,6 +314,61 @@ export class EventBus {
    */
   async publishAll<T>(events: DomainEvent<T>[]): Promise<void> {
     await Promise.all(events.map(event => this.publish(event)));
+  }
+
+  private get auditQueueName(): string {
+    return `${this.config.asyncQueueName}-audit`;
+  }
+
+  /**
+   * Queue and worker for audit entries that could not be written at once
+   */
+  private startAuditRetries(): void {
+    if (!this.eventStore || !this.config.enableAuditLog) return;
+
+    createQueue({
+      name: this.auditQueueName,
+      defaultJobOptions: {
+        attempts: AUDIT_ATTEMPTS,
+        backoff: { type: 'exponential', delay: this.config.retryDelay },
+        removeOnComplete: true,
+        removeOnFail: false // kept until an administrator replays them
+      }
+    });
+    createWorker<DomainEvent>(this.auditQueueName, async (job: Job<DomainEvent>) => {
+      const event = { ...job.data, occurredAt: new Date(job.data.occurredAt) };
+      if (!(await this.eventStore?.saveAuditLog(event))) {
+        throw new Error(`Audit entry not written: ${event.eventId}`);
+      }
+    });
+  }
+
+  private async queueAuditRetry(event: DomainEvent): Promise<void> {
+    if (!queues.has(this.auditQueueName)) {
+      logger.error({ eventId: event.eventId, eventType: event.type }, 'Audit entry lost: no queue to retry it (Redis required)');
+      return;
+    }
+    await this.enqueue(
+      this.auditQueueName,
+      event.type,
+      { ...event, payload: redactSecrets(event.payload) },
+      { jobId: `audit-${event.eventId}` }
+    );
+  }
+
+  private async enqueue(
+    queueName: string,
+    jobName: string,
+    data: DomainEvent,
+    options: { priority?: number; jobId: string }
+  ): Promise<void> {
+    // The request that raised the event has already done its work: it must not fail because of the queue
+    const added = addJob(queueName, jobName, data, options).catch((err: Error) => {
+      logger.error({ err, queue: queueName, eventId: data.eventId }, 'Event could not be queued');
+    });
+    if (await waitAtMost(added, ENQUEUE_WAIT_MS) === TIMED_OUT) {
+      logger.warn({ queue: queueName, eventId: data.eventId }, 'Redis not reachable: event is queued when it is back');
+    }
   }
 
   /**
@@ -289,15 +380,10 @@ export class EventBus {
       return;
     }
 
-    await addJob(
-      this.config.asyncQueueName,
-      event.type,
-      event,
-      {
-        priority: this.getEventPriority(event.type),
-        jobId: `event-${event.eventId}` // Prevent duplicate jobs
-      }
-    );
+    await this.enqueue(this.config.asyncQueueName, event.type, event, {
+      priority: this.getEventPriority(event.type),
+      jobId: `event-${event.eventId}` // Prevent duplicate jobs
+    });
 
     logger.debug({ eventId: event.eventId }, `Queued async event: ${event.type}`);
   }
@@ -313,8 +399,7 @@ export class EventBus {
 
     logger.info({ jobId: job.id, eventId: event.eventId, attempt: job.attemptsMade + 1 }, `Processing async event: ${event.type}`);
 
-    const typeHandlers = this.handlers.get(event.type) || [];
-    const asyncHandlers = [...typeHandlers, ...this.globalHandlers].filter(h => h.async);
+    const asyncHandlers = this.handlersFor(event.type).filter(h => h.async);
 
     const errors: Error[] = [];
 
@@ -327,9 +412,11 @@ export class EventBus {
       }
     }
 
-    // If all handlers failed, move to dead letter queue
+    // If all handlers failed, retry; after the last attempt keep the event in the dead letter queue
     if (errors.length === asyncHandlers.length && errors.length > 0) {
-      await this.moveToDeadLetter(event, errors);
+      if (job.attemptsMade + 1 >= (job.opts?.attempts ?? 1)) {
+        await this.moveToDeadLetter(event, errors);
+      }
       throw errors[0]; // Trigger retry
     }
   }
@@ -419,24 +506,82 @@ export class EventBus {
   }
 
   /**
-   * Replay failed events from dead letter queue
+   * Features that are really in use, for the start-up log
+   */
+  getFeatures(): Record<'idempotency' | 'pubSub' | 'auditLog' | 'async', boolean> {
+    const stored = this.eventStore !== null;
+    return {
+      idempotency: stored && this.config.enableIdempotency,
+      pubSub: stored && this.config.enablePubSub && this.eventStore?.hasRedis() === true,
+      auditLog: stored && this.config.enableAuditLog,
+      async: this.config.enableAsync
+    };
+  }
+
+  /**
+   * True when the Redis-backed queues (async handlers, dead letters, audit retries) are in use
+   */
+  isAsyncEnabled(): boolean {
+    return this.config.enableAsync && queues.has(this.config.asyncQueueName);
+  }
+
+  /**
+   * Number of events waiting, failed for good, and audit entries that could not be written
+   */
+  async getQueueStatus(): Promise<EventQueueStatus> {
+    const [waiting, dead, audit] = await Promise.all([
+      queues.get(this.config.asyncQueueName)?.getJobCounts('waiting', 'prioritized', 'delayed', 'active'),
+      queues.get(this.config.deadLetterQueueName)?.getJobCounts('waiting'),
+      queues.get(this.auditQueueName)?.getJobCounts('failed')
+    ]);
+    const sum = (counts?: Record<string, number>) => Object.values(counts ?? {}).reduce((a, b) => a + b, 0);
+    return { pendingEvents: sum(waiting), deadLetterEvents: sum(dead), failedAuditWrites: sum(audit) };
+  }
+
+  /**
+   * Queue the events of the dead letter queue for their async handlers again.
+   *
+   * Only the async handlers failed, so only they run again: publishing the event anew would
+   * be skipped as a duplicate. A dead letter is removed after its event is queued, and the
+   * job id is derived from it, so an interrupted or concurrent replay neither loses nor
+   * doubles an event.
    */
   async replayDeadLetterEvents(limit = 100): Promise<number> {
     const dlq = queues.get(this.config.deadLetterQueueName);
-    if (!dlq) return 0;
+    if (!dlq || !queues.has(this.config.asyncQueueName)) return 0;
 
-    const jobs = await dlq.getJobs(['waiting', 'delayed'], 0, limit);
-    let replayed = 0;
+    const jobs = await dlq.getJobs(['waiting'], 0, limit - 1, true);
+    const replayed = new Set<string>();
 
     for (const job of jobs) {
       const { event } = job.data as { event: DomainEvent };
-      await this.publish(event);
+      if (!replayed.has(event.eventId)) {
+        await addJob(this.config.asyncQueueName, event.type, event, {
+          priority: this.getEventPriority(event.type),
+          jobId: `replay-${event.eventId}-${job.id}`
+        });
+        replayed.add(event.eventId);
+      }
       await job.remove();
-      replayed++;
     }
 
-    logger.info(`Replayed ${replayed} events from dead letter queue`);
-    return replayed;
+    logger.info(`Replayed ${replayed.size} events from dead letter queue`);
+    return replayed.size;
+  }
+
+  /**
+   * Retry the audit entries whose automatic retries are used up
+   */
+  async replayFailedAuditWrites(limit = 100): Promise<number> {
+    const queue = queues.get(this.auditQueueName);
+    if (!queue) return 0;
+
+    const jobs = await queue.getJobs(['failed'], 0, limit - 1, true);
+    for (const job of jobs) {
+      await job.retry('failed', { resetAttemptsMade: true });
+    }
+    logger.info(`Retrying ${jobs.length} audit entries`);
+    return jobs.length;
   }
 
   /**

@@ -46,3 +46,9 @@ export class RateLimitError extends APIException {
     super(message, 429, 'RATE_LIMIT_EXCEEDED');
   }
 }
+
+export class ServiceUnavailableError extends APIException {
+  constructor(message: string = 'Service temporarily unavailable') {
+    super(message, 503, 'SERVICE_UNAVAILABLE');
+  }
+}

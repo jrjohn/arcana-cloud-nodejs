@@ -1,21 +1,31 @@
-version: '3.8'
-
 services:
-  app:
-    build:
+  # Creates or updates the tables, then exits
+  migrate:
+    build: &build
       context: .
-      dockerfile: docker/Dockerfile.monolithic
+      dockerfile: deploy/docker/Dockerfile.monolithic
+    image: arcana-cloud-nodejs:local
+    command: ["./node_modules/.bin/prisma", "db", "push"]
+    environment:
+      - DATABASE_URL=mysql://arcana:arcana_pass@db:3306/arcana_cloud?allowPublicKeyRetrieval=true
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build: *build
+    image: arcana-cloud-nodejs:local
     ports:
       - "3000:3000"
     environment:
       - NODE_ENV=production
-      - DATABASE_URL=mysql://arcana:arcana_pass@db:3306/arcana_cloud
+      - DATABASE_URL=mysql://arcana:arcana_pass@db:3306/arcana_cloud?allowPublicKeyRetrieval=true
       - REDIS_URL=redis://redis:6379
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}
       - DEPLOYMENT_MODE=monolithic
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_started
     restart: unless-stopped
@@ -32,10 +42,10 @@ services:
     ports:
       - "3306:3306"
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"] # TCP: not answered during the first-run setup
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 12
     restart: unless-stopped
 
   redis:

@@ -6,9 +6,12 @@
  * shutdownBackgroundTasks
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import axios from 'axios';
 
 // Mock queue module - needs to capture the worker processor callback
 let capturedProcessors: Map<string, (job: any) => Promise<any>> = new Map();
+
+vi.mock('axios', () => ({ default: { post: vi.fn().mockResolvedValue({ status: 200 }) } }));
 
 vi.mock('../../../src/tasks/queue.js', () => ({
   createQueue: vi.fn(),
@@ -98,10 +101,10 @@ describe('Background Tasks - Extended Coverage', () => {
         }
       });
 
-      expect(result).toEqual({ sent: true });
-      expect(logger.info).toHaveBeenCalledWith(
-        { subject: 'Hello' },
-        'Sending email to user@example.com'
+      expect(result).toEqual({ sent: false });
+      expect(logger.warn).toHaveBeenCalledWith(
+        { template: 'welcome', subject: 'Hello' },
+        'Email not sent: no mail provider is configured'
       );
     });
 
@@ -229,7 +232,7 @@ describe('Background Tasks - Extended Coverage', () => {
         queueName: BACKGROUND_QUEUE_DEFAULT,
         attemptsMade: 0,
         data: {
-          url: 'https://hooks.example.com/callback',
+          url: 'https://hooks.example.com/callback/token-in-path',
           payload: { event: 'user.created' },
           headers: { 'X-Secret': 'abc' }
         }
@@ -237,8 +240,29 @@ describe('Background Tasks - Extended Coverage', () => {
 
       expect(result).toEqual({ delivered: true });
       expect(logger.info).toHaveBeenCalledWith(
-        'Delivering webhook to https://hooks.example.com/callback'
+        'Delivering webhook to hooks.example.com'
       );
+      expect(axios.post).toHaveBeenCalledWith(
+        'https://hooks.example.com/callback/token-in-path',
+        { event: 'user.created' },
+        expect.objectContaining({ headers: { 'X-Secret': 'abc' }, maxRedirects: 0 })
+      );
+    });
+
+    it.each([
+      [{ response: { status: 500 } }, 'HTTP 500'],
+      [{ code: 'ECONNREFUSED' }, 'ECONNREFUSED'],
+      [{}, 'no answer']
+    ])('should fail a webhook job without naming the URL: %j', async (failure, reason) => {
+      vi.mocked(axios.post).mockRejectedValueOnce(Object.assign(new Error('x'), failure));
+      const job = capturedProcessors.get(BACKGROUND_QUEUE_DEFAULT)!({
+        id: 'job-webhook-2',
+        name: BackgroundJobType.WEBHOOK_DELIVERY,
+        queueName: BACKGROUND_QUEUE_DEFAULT,
+        attemptsMade: 0,
+        data: { url: 'https://hooks.example.com/callback/token-in-path', payload: {} }
+      });
+      await expect(job).rejects.toThrow(`Webhook to hooks.example.com failed: ${reason}`);
     });
 
     it('should handle unknown job type', async () => {

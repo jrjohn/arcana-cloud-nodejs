@@ -43,40 +43,54 @@ claims:
       - tests/unit/communication/http.impl.test.ts
       - tests/unit/communication/grpc.impl.test.ts
   - id: event-idempotency
-    readme: "Duplicate event prevention via UUID"
+    readme: "Duplicate event prevention via UUID, across instances and restarts"
     wired:
-      - EventStore
+      - symbol: EventStore
+        from: src/di/container.ts
+      - symbol: EventBus
+        from: src/index.ts
     tests:
-      - tests/unit/events/event-store.test.ts
+      - tests/system/event-system.test.ts
+      - skips an event id that was processed before, by concurrent instances and after a restart
       - should use Redis for idempotency when available
   - id: event-audit
-    readme: "Persistent event history"
+    readme: "Persistent event history without passwords and tokens"
     wired:
+      - symbol: EventBus
+        from: src/index.ts
       - EventStore
     tests:
-      - tests/unit/events/handlers.test.ts
-      - Audit Handler
+      - handles an event once with two instances, and tells the other instance
+      - writes the audit entries of a database outage afterwards, also after a restart
+      - never writes a password or token to the audit log
   - id: event-security-metrics
-    readme: "Rate limit tracking"
+    readme: "Rate limit tracking per IP address"
     wired:
-      - EventStore
+      - symbol: EventBus
+        from: src/index.ts
+      - symbol: authRateLimiter
+        from: src/controllers/auth.controller.ts
     tests:
-      - should track rate limit violations
+      - counts rejected requests in Redis for an hour, once each
+      - sends one security alert to the webhook when an address keeps being rejected
       - should track different IPs separately
   - id: event-pubsub
-    readme: "Multi-instance event distribution"
+    readme: "Multi-instance event distribution to handlers with `scope: 'cluster'`"
     wired:
-      - EventStore
+      - symbol: EventBus
+        from: src/index.ts
+      - subscribeToChannel
     tests:
-      - EventStore
+      - handles an event once with two instances, and tells the other instance
+      - should run only cluster handlers for events of other instances
   - id: event-schema
-    readme: "Zod validation on publish"
+    readme: "Zod validation when an event is created"
     wired:
       - UserRegisteredSchema
     tests:
       - tests/unit/events/event-bus.test.ts
   - id: event-versioning
-    readme: "Schema evolution support"
+    readme: "Schema version in every event"
     wired:
       - EVENT_VERSIONS
     tests:
@@ -88,10 +102,15 @@ claims:
     tests:
       - tests/unit/events/events-index.test.ts
   - id: event-dlq
-    readme: "Failed event recovery"
+    readme: "Failed event recovery by an administrator"
     wired:
-      - EventBus
+      - symbol: EventAdminServiceImpl
+        from: src/di/container.ts
+      - symbol: EventBus
+        from: src/services/impl/event-admin.service.impl.ts
     tests:
+      - keeps a failed event through a restart until an administrator replays it
+      - rejects callers without a token and users who are not ADMIN
       - should replay events from DLQ
   - id: deploy-modes
     readme: "Medium Scale (private network only)"

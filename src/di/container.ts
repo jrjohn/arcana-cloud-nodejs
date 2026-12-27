@@ -27,6 +27,8 @@ import { OAuthTokenRepositoryImpl as OAuthTokenRepositoryAbstractImpl } from '..
 import { IUserService } from '../services/user.service.interface.js';
 import { IAuthService } from '../services/auth.service.interface.js';
 import { UserServiceImpl } from '../services/impl/user.service.impl.js';
+import { IEventAdminService } from '../services/event-admin.service.interface.js';
+import { EventAdminServiceImpl } from '../services/impl/event-admin.service.impl.js';
 import { AuthServiceImpl } from '../services/impl/auth.service.impl.js';
 
 // Events
@@ -79,25 +81,31 @@ function createContainer(): Container {
   // Services (depend on Repositories)
   container.bind<IUserService>(TOKENS.UserService).to(UserServiceImpl).inSingletonScope();
   container.bind<IAuthService>(TOKENS.AuthService).to(AuthServiceImpl).inSingletonScope();
+  container.bind<IEventAdminService>(TOKENS.EventAdminService).to(EventAdminServiceImpl).inSingletonScope();
 
-  // Events - EventStore and EventBus
-  container.bind<EventStore>(TOKENS.EventStore).toDynamicValue((context) => {
-    const prisma = context.get<PrismaClient>(TOKENS.PrismaClient);
-    return new EventStore(prisma);
-  }).inSingletonScope();
-
-  container.bind<EventBus>(TOKENS.EventBus).toDynamicValue((context) => {
-    const prisma = context.get<PrismaClient>(TOKENS.PrismaClient);
-    const eventBus = new EventBus(prisma);
-    // Set as singleton instance for backward compatibility
-    setEventBusInstance(eventBus);
-    return eventBus;
-  }).inSingletonScope();
+  bindEvents(container);
 
   // Communication Layer - Dynamic binding based on deployment mode
   bindCommunicationLayer(container);
 
   return container;
+}
+
+/**
+ * Bind the event system: one EventBus with one EventStore per process.
+ * Resolving the bus also makes it the instance that getEventBus() returns.
+ */
+function bindEvents(container: Container): void {
+  container.bind<EventStore>(TOKENS.EventStore).toDynamicValue((context) => {
+    return new EventStore(context.get<PrismaClient>(TOKENS.PrismaClient));
+  }).inSingletonScope();
+
+  container.bind<EventBus>(TOKENS.EventBus).toDynamicValue((context) => {
+    const prisma = context.get<PrismaClient>(TOKENS.PrismaClient);
+    const eventBus = new EventBus(prisma, {}, context.get<EventStore>(TOKENS.EventStore));
+    setEventBusInstance(eventBus);
+    return eventBus;
+  }).inSingletonScope();
 }
 
 /**
@@ -178,6 +186,8 @@ export function resetContainer(): Container {
   container.bind<OAuthTokenRepository>(TOKENS.OAuthTokenRepository).to(OAuthTokenRepositoryAbstractImpl).inSingletonScope();
   container.bind<IUserService>(TOKENS.UserService).to(UserServiceImpl).inSingletonScope();
   container.bind<IAuthService>(TOKENS.AuthService).to(AuthServiceImpl).inSingletonScope();
+  container.bind<IEventAdminService>(TOKENS.EventAdminService).to(EventAdminServiceImpl).inSingletonScope();
+  bindEvents(container);
 
   return container;
 }

@@ -12,7 +12,8 @@ export default defineConfig({
         '**/*.proto',
       '**/node_modules/**',
       '**/dist/**',
-      'tests/database/**'
+      'tests/database/**',
+      'tests/system/**'
     ],
     reporters: ['verbose', 'json'],
     outputFile: {
