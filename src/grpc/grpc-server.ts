@@ -21,7 +21,7 @@ const LOADER_OPTIONS = {
 // Repository gRPC Server
 // ---------------------------------------------------------------------------
 
-export function startRepositoryGRPCServer(port: number): grpc.Server {
+export function startRepositoryGRPCServer(port: number, onBindError?: (err: Error) => void): grpc.Server {
   const secret = loadInterLayerSecret();
   const packageDef = protoLoader.loadSync(
     './src/grpc/protos/repository_service.proto',
@@ -140,6 +140,7 @@ export function startRepositoryGRPCServer(port: number): grpc.Server {
     (err, boundPort) => {
       if (err) {
         logger.error({ err }, 'Repository gRPC server failed to bind');
+        onBindError?.(err);
         return;
       }
       logger.info(`Repository gRPC server listening on port ${boundPort}`);
@@ -153,7 +154,7 @@ export function startRepositoryGRPCServer(port: number): grpc.Server {
 // Service gRPC Server
 // ---------------------------------------------------------------------------
 
-export function startServiceGRPCServer(port: number): grpc.Server {
+export function startServiceGRPCServer(port: number, onBindError?: (err: Error) => void): grpc.Server {
   const secret = loadInterLayerSecret();
   const packageDef = protoLoader.loadSync(
     './src/grpc/protos/user_service.proto',
@@ -430,6 +431,7 @@ export function startServiceGRPCServer(port: number): grpc.Server {
     (err, boundPort) => {
       if (err) {
         logger.error({ err }, 'Service gRPC server failed to bind');
+        onBindError?.(err);
         return;
       }
       logger.info(`Service gRPC server listening on port ${boundPort}`);

@@ -27,8 +27,12 @@ const secrets = {
   GRPC_SHARED_SECRET: randomBytes(32).toString('hex')
 };
 
+/**
+ * A port that a server can open on all addresses. A port that is only free on 127.0.0.1 is not enough: on Linux
+ * it may be the local port of a connection to the database, and then the gRPC server cannot open it.
+ */
 export async function freePort(): Promise<number> {
-  const server = net.createServer().listen(0, '127.0.0.1');
+  const server = net.createServer().listen(0, '0.0.0.0');
   await new Promise(resolve => server.once('listening', resolve));
   const { port } = server.address() as net.AddressInfo;
   await new Promise(resolve => server.close(resolve));

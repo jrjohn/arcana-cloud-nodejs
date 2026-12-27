@@ -36,13 +36,15 @@ async function main() {
     logger.info(`Communication protocol: ${config.communicationProtocol}`);
   });
 
-  // Start gRPC server for layered deployments
+  // Start gRPC server for layered deployments. A layer that cannot open its gRPC port stops:
+  // it would look healthy on HTTP, but the layer above could not reach it.
+  const stopServer = () => process.exit(1);
   let grpcServer: ReturnType<typeof startRepositoryGRPCServer> | null = null;
   if (config.communicationProtocol === 'grpc' && config.deploymentMode === 'layered') {
     if (config.deploymentLayer === 'repository') {
-      grpcServer = startRepositoryGRPCServer(config.grpcPort);
+      grpcServer = startRepositoryGRPCServer(config.grpcPort, stopServer);
     } else if (config.deploymentLayer === 'service') {
-      grpcServer = startServiceGRPCServer(config.grpcPort);
+      grpcServer = startServiceGRPCServer(config.grpcPort, stopServer);
     }
   }
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createServer as createNetServer, type AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Queue } from 'bullmq';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
@@ -235,6 +235,23 @@ describe('Event system of the running server', () => {
     expect(await welcomeMails(user.email)).toHaveLength(1);
     expect(await audited('user.registered', user.id)).toHaveLength(1);
     expect(await redis.get(LOCALHOST_HITS)).toBe('1');
+  });
+
+  it.each(['repository', 'service'])('stops a %s layer that cannot open its gRPC port', async layer => {
+    const other = createNetServer().listen(0, '0.0.0.0');
+    await new Promise(resolve => other.once('listening', resolve));
+    const instance = new Instance({
+      DEPLOYMENT_MODE: 'layered', DEPLOYMENT_LAYER: layer, COMMUNICATION_PROTOCOL: 'grpc',
+      GRPC_PORT: String((other.address() as AddressInfo).port)
+    });
+    running.push(instance);
+    try {
+      await instance.start().catch(() => undefined); // it may answer once before it stops
+      await until('the server to stop', () => instance.log.includes('Server exited: 1'), 10000);
+      expect(instance.log).toContain('gRPC server failed to bind');
+    } finally {
+      other.close();
+    }
   });
 
   it('never writes a password or token to the audit log', async () => {
