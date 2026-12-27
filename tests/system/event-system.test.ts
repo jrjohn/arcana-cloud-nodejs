@@ -276,6 +276,7 @@ describe('Event system of the running server', () => {
     const admin = await registerAdmin(controller);
     const change = await controller.call('PUT', `/api/v1/users/${user.id}/status`, { token: admin.token, body: { status: 'SUSPENDED' } });
     expect(change.status, JSON.stringify(change.body)).toBe(200);
+    expect(change.body.data).toMatchObject({ status: 'SUSPENDED', role: 'USER' });
     const [entry] = await audited('user.status_changed', user.id);
     expect(entry.payload).toMatchObject({ userId: user.id, changedBy: admin.id });
   });

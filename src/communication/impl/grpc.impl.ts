@@ -11,6 +11,7 @@ import {
 } from '../interfaces.js';
 import { UserPublic, CreateUserData, UpdateUserData, UserStatus, UserRole } from '../../models/user.model.js';
 import { TokenPair, OAuthTokenInfo } from '../../models/oauth-token.model.js';
+import { fromProtoEnum, toProtoEnum } from '../../grpc/enum-names.js';
 import { fromGrpcError } from '../../grpc/grpc-errors.js';
 import { interLayerAuthInterceptor, loadInterLayerSecret } from '../../grpc/inter-layer-auth.js';
 import { PaginatedResult } from '../../repository/user.repository.js';
@@ -55,8 +56,8 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
       lastName: (grpcUser.last_name as string) || null,
       phone: (grpcUser.phone as string) || null,
       avatarUrl: (grpcUser.avatar_url as string) || null,
-      role: grpcUser.role as UserRole,
-      status: grpcUser.status as UserStatus,
+      role: fromProtoEnum<UserRole>('USER_ROLE', grpcUser.role as string) as UserRole,
+      status: fromProtoEnum<UserStatus>('USER_STATUS', grpcUser.status as string) as UserStatus,
       isVerified: grpcUser.is_verified as boolean,
       isActive: grpcUser.is_active as boolean,
       createdAt: new Date(grpcUser.created_at as string),
@@ -154,7 +155,7 @@ export class GRPCServiceCommunicationImpl implements ServiceCommunication {
   async updateUserStatus(userId: number, status: UserStatus, changedBy: number): Promise<UserPublic> {
     return new Promise((resolve, reject) => {
       const client = this.getNextClient() as grpc.Client & Record<string, CallableFunction>;
-      client.UpdateUserStatus({ user_id: userId, status, changed_by: changedBy }, (error: Error | null, response: Record<string, unknown>) => {
+      client.UpdateUserStatus({ user_id: userId, status: toProtoEnum('USER_STATUS', status), changed_by: changedBy }, (error: Error | null, response: Record<string, unknown>) => {
         if (error) reject(fromGrpcError(error));
         else resolve(this.transformUser(response));
       });
