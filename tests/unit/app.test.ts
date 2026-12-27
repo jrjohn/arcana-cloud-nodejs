@@ -11,10 +11,11 @@ vi.hoisted(() => {
   process.env.NODE_ENV = 'testing';
   process.env.DATABASE_URL ??= 'mysql://test:test@localhost:3306/test';
   process.env.JWT_SECRET ??= 'unit-test-signing-value-0123456789';
+  process.env.RATE_LIMIT_MAX = '5';
 });
 
 vi.mock('../../src/di/index.js', () => ({
-  resolve: vi.fn(() => ({})),
+  resolve: vi.fn(() => ({ check: async () => ({ ready: true, checks: { mysql: 'up', redis: 'up' } }) })),
   TOKENS: {
     ServiceCommunication: Symbol('ServiceCommunication'),
     AuthService: Symbol('AuthService'),
@@ -45,5 +46,17 @@ describe('createApp security middleware', () => {
     const denied = await request(app).get('/no-such-route').set('Origin', 'https://evil.example');
     expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:3000');
     expect(denied.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});
+
+describe('createApp health endpoints', () => {
+  it('answers every probe of one address, although other requests are rate limited', async () => {
+    const app = createApp();
+    for (const path of ['/health', '/health/live', '/health/ready', '/ready']) {
+      for (let i = 0; i < 7; i++) expect((await request(app).get(path)).status).toBe(200);
+    }
+    const others = [];
+    for (let i = 0; i < 7; i++) others.push((await request(app).get('/public/version')).status);
+    expect(others).toContain(429);
   });
 });

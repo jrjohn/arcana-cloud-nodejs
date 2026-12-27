@@ -49,8 +49,8 @@ export class DirectServiceCommunicationImpl implements ServiceCommunication {
     return this.userService.verifyUser(userId);
   }
 
-  async updateUserStatus(userId: number, status: UserStatus): Promise<UserPublic> {
-    return this.userService.updateUserStatus(userId, status);
+  async updateUserStatus(userId: number, status: UserStatus, changedBy: number): Promise<UserPublic> {
+    return this.userService.updateUserStatus(userId, status, changedBy);
   }
 
   async login(data: LoginData): Promise<AuthResult> {

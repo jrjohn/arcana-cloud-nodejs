@@ -154,7 +154,7 @@ describe('HTTPServiceCommunicationImpl', () => {
       const suspendedUser = { ...mockPublicUser, status: UserStatus.SUSPENDED };
       mockAxiosInstance.put.mockResolvedValue({ data: { data: suspendedUser } });
 
-      const response = await communication.updateUserStatus(1, UserStatus.SUSPENDED);
+      const response = await communication.updateUserStatus(1, UserStatus.SUSPENDED, 9);
 
       expect(mockAxiosInstance.put).toHaveBeenCalledWith('/api/v1/users/1/status', {
         status: UserStatus.SUSPENDED

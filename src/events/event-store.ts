@@ -100,6 +100,16 @@ export class EventStore {
     return this.redis !== null;
   }
 
+  /** Rejects when MySQL does not answer a query. */
+  async pingDatabase(): Promise<void> {
+    await this.prisma.$queryRaw`SELECT 1`;
+  }
+
+  /** Rejects when Redis does not answer. Without a configured Redis there is nothing to check. */
+  async pingRedis(): Promise<void> {
+    await this.redis?.ping();
+  }
+
   /**
    * Claim an event id (idempotency). Atomic in Redis: of all callers in all instances,
    * exactly one gets `true` for an id within 24 hours. Without Redis the memory of this

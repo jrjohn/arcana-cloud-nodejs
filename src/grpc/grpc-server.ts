@@ -6,6 +6,9 @@ import type { IUserRepository } from '../dao/user.repository.interface.js';
 import type { IAuthService } from '../services/auth.service.interface.js';
 import type { IUserService } from '../services/user.service.interface.js';
 import type { OAuthTokenInfo } from '../models/oauth-token.model.js';
+import type { UserStatus } from '../models/user.model.js';
+import { ValidationError } from '../utils/exceptions.js';
+import { fromProtoEnum, toProtoEnum } from './enum-names.js';
 import { toGrpcError } from './grpc-errors.js';
 import { loadInterLayerSecret, requireInterLayerAuth } from './inter-layer-auth.js';
 
@@ -171,8 +174,8 @@ export function startServiceGRPCServer(port: number, onBindError?: (err: Error) 
     last_name: u.lastName || '',
     phone: u.phone || '',
     avatar_url: u.avatarUrl || '',
-    role: u.role,
-    status: u.status,
+    role: u.role && toProtoEnum('USER_ROLE', u.role),
+    status: u.status && toProtoEnum('USER_STATUS', u.status),
     is_verified: u.isVerified ?? false,
     is_active: u.isActive ?? true,
     created_at: u.createdAt instanceof Date ? u.createdAt.toISOString() : (u.createdAt || ''),
@@ -404,9 +407,13 @@ export function startServiceGRPCServer(port: number, onBindError?: (err: Error) 
     UpdateUserStatus: async (call: any, callback: any) => { // NOSONAR typescript:S6544 - async gRPC handler, Promise<void> is safe
       try {
         const userService = resolve<IUserService>(TOKENS.UserService);
+        const status = fromProtoEnum<UserStatus>('USER_STATUS', call.request.status);
+        if (!status) throw new ValidationError('status is required');
+        if (!call.request.changed_by) throw new ValidationError('changed_by is required');
         const user = await userService.updateUserStatus(
           call.request.user_id,
-          call.request.status
+          status,
+          call.request.changed_by
         );
         callback(null, transformUser(user));
       } catch (e: any) {

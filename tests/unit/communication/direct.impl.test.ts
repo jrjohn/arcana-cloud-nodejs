@@ -158,9 +158,9 @@ describe('DirectServiceCommunicationImpl', () => {
       const suspendedUser = { ...mockPublicUser, status: UserStatus.SUSPENDED };
       mockUserService.updateUserStatus.mockResolvedValue(suspendedUser);
 
-      const response = await communication.updateUserStatus(1, UserStatus.SUSPENDED);
+      const response = await communication.updateUserStatus(1, UserStatus.SUSPENDED, 9);
 
-      expect(mockUserService.updateUserStatus).toHaveBeenCalledWith(1, UserStatus.SUSPENDED);
+      expect(mockUserService.updateUserStatus).toHaveBeenCalledWith(1, UserStatus.SUSPENDED, 9);
       expect(response.status).toBe(UserStatus.SUSPENDED);
     });
   });

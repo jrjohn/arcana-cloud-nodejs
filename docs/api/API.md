@@ -151,10 +151,24 @@ GET /health
 GET /health/ready
 ```
 
+`200` while MySQL and Redis answer, otherwise `503`:
+
+```json
+{
+  "status": "not ready",
+  "checks": { "mysql": "up", "redis": "down" },
+  "timestamp": "2026-01-01T00:00:00.000Z"
+}
+```
+
+`redis` is `not configured` when `REDIS_URL` is not set; that counts as ready.
+
 ### Liveness Probe
 ```http
 GET /health/live
 ```
+
+`200` while the process runs, whatever the state of MySQL and Redis.
 
 ---
 

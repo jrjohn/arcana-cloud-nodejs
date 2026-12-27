@@ -4,8 +4,10 @@ import request from 'supertest';
 import { createTestApp } from './helpers/app.js';
 
 // Mock the DI module
+const readiness = vi.hoisted(() => ({ check: vi.fn() }));
+
 vi.mock('../../src/di/index.js', () => ({
-  resolve: vi.fn(() => ({})),
+  resolve: vi.fn(() => readiness),
   TOKENS: {
     ServiceCommunication: Symbol('ServiceCommunication'),
     AuthService: Symbol('AuthService'),
@@ -86,12 +88,33 @@ describe('Health Integration Tests', () => {
 
   describe('GET /health/ready', () => {
     it('should return readiness status', async () => {
+      readiness.check.mockResolvedValue({ ready: true, checks: { mysql: 'up', redis: 'up' } });
       const response = await request(app)
         .get('/health/ready');
 
       expect(response.status).toBe(200);
       expect(response.body.status).toBe('ready');
       expect(response.body.timestamp).toBeDefined();
+    });
+
+    it('should answer 503 and name the dependency that is down, while liveness stays 200', async () => {
+      readiness.check.mockResolvedValue({ ready: false, checks: { mysql: 'up', redis: 'down' } });
+
+      const response = await request(app).get('/health/ready');
+
+      expect(response.status).toBe(503);
+      expect(response.body).toMatchObject({ status: 'not ready', checks: { mysql: 'up', redis: 'down' } });
+      expect((await request(app).get('/health/live')).status).toBe(200);
+      expect((await request(app).get('/health')).status).toBe(200);
+    });
+
+    it('should answer 503 when the check itself fails, for example without DATABASE_URL', async () => {
+      readiness.check.mockRejectedValue(new Error('DATABASE_URL is not set'));
+
+      const response = await request(app).get('/health/ready');
+
+      expect(response.status).toBe(503);
+      expect(JSON.stringify(response.body)).not.toContain('DATABASE_URL');
     });
   });
 });

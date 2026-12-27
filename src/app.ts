@@ -12,7 +12,7 @@ import authController from './controllers/auth.controller.js';
 import userController from './controllers/user.controller.js';
 import eventController from './controllers/event.controller.js';
 import publicController from './controllers/public.controller.js';
-import healthController from './controllers/health.controller.js';
+import healthController, { readiness } from './controllers/health.controller.js';
 import openApiController from './controllers/openapi.controller.js';
 
 export function createApp(): Express {
@@ -38,12 +38,14 @@ export function createApp(): Express {
   app.use(requestLoggerMiddleware);
   app.use(requestContextMiddleware);
 
+  // Before the rate limiter: probes come from one address, and a 429 would restart the container.
+  app.use('/health', healthController);
+  app.get('/ready', readiness);
+
   if (config.rateLimit.enabled) {
     app.use(apiRateLimiter);
   }
 
-  app.use('/health', healthController);
-  app.use('/ready', healthController);
 
   app.use('/api/v1/auth', authController);
   app.use('/api/v1/users', userController);

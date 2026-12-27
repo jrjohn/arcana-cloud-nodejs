@@ -487,6 +487,7 @@ describe('User Integration Tests', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.data.status).toBe('SUSPENDED');
+      expect(mockService.updateUserStatus).toHaveBeenCalledWith(1, 'SUSPENDED', mockAdminUser.id);
     });
 
     it('should return 403 for non-admin', async () => {

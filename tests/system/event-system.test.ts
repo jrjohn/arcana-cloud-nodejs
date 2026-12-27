@@ -4,7 +4,7 @@ import { createServer as createNetServer, type AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Queue } from 'bullmq';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { DatabaseProxy, Instance, freePort, openPrisma, openRedis, publishEvent, redisUrl, until } from './harness.js';
+import { DependencyProxy, Instance, freePort, openPrisma, openRedis, publishEvent, redisUrl, until } from './harness.js';
 
 const PASSWORD = 'Sup3r-Secret-Pw!';
 const NEW_PASSWORD = 'An0ther-Secret-Pw!';
@@ -140,7 +140,7 @@ describe('Event system of the running server', () => {
   });
 
   it('writes the audit entries of a database outage afterwards, also after a restart', async () => {
-    const proxy = new DatabaseProxy();
+    const proxy = new DependencyProxy();
     await proxy.open();
     const instance = await start({ DATABASE_URL: proxy.url });
     await rejectedLogins(instance, 0);
@@ -198,6 +198,43 @@ describe('Event system of the running server', () => {
     expect((await replay(admin.token)).body.data).toEqual({ events: 0, auditEntries: 0 });
   });
 
+  it('records which administrator changed a status', async () => {
+    const instance = await start();
+    const [admin, user] = [await registerAdmin(instance), await register(instance)];
+    const res = await instance.call('PUT', `/api/v1/users/${user.id}/status`, { token: admin.token, body: { status: 'SUSPENDED' } });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const [entry] = await audited('user.status_changed', user.id);
+    expect(entry.payload).toMatchObject({ userId: user.id, changedBy: admin.id });
+  });
+
+  it('is not ready while MySQL or Redis is unreachable, and stays alive', async () => {
+    const [mysql, redisProxy] = [new DependencyProxy(), new DependencyProxy(redisUrl)];
+    await mysql.open();
+    await redisProxy.open();
+    const instance = await start({ DATABASE_URL: mysql.url, REDIS_URL: redisProxy.url });
+    const ready = async () => {
+      const { status, body } = await instance.call('GET', '/health/ready');
+      return `${status} ${body.checks.mysql} ${body.checks.redis}`;
+    };
+    const becomes = (state: string) => until(state, async () => await ready() === state);
+    await becomes('200 up up');
+    try {
+      for (const [proxy, state] of [[mysql, '503 down up'], [redisProxy, '503 up down']] as const) {
+        await proxy.close();
+        const started = Date.now();
+        expect(await ready()).toBe(state);
+        expect(Date.now() - started).toBeLessThan(2900);
+        expect((await instance.call('GET', '/health/live')).status).toBe(200);
+        await proxy.open();
+        await becomes('200 up up');
+      }
+    } finally {
+      await instance.stop();
+      await mysql.close();
+      await redisProxy.close();
+    }
+  });
+
   it('audits without Redis, and answers 503 for a replay', async () => {
     const instance = await start({ REDIS_URL: undefined });
     const admin = await registerAdmin(instance);
@@ -235,6 +272,13 @@ describe('Event system of the running server', () => {
     expect(await welcomeMails(user.email)).toHaveLength(1);
     expect(await audited('user.registered', user.id)).toHaveLength(1);
     expect(await redis.get(LOCALHOST_HITS)).toBe('1');
+
+    const admin = await registerAdmin(controller);
+    const change = await controller.call('PUT', `/api/v1/users/${user.id}/status`, { token: admin.token, body: { status: 'SUSPENDED' } });
+    expect(change.status, JSON.stringify(change.body)).toBe(200);
+    expect(change.body.data).toMatchObject({ status: 'SUSPENDED', role: 'USER' });
+    const [entry] = await audited('user.status_changed', user.id);
+    expect(entry.payload).toMatchObject({ userId: user.id, changedBy: admin.id });
   });
 
   it.each(['repository', 'service'])('stops a %s layer that cannot open its gRPC port', async layer => {

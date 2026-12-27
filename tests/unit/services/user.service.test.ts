@@ -44,6 +44,7 @@ vi.mock('../../../src/events/index.js', () => ({
 }));
 
 import { UserServiceImpl } from '../../../src/services/impl/user.service.impl.js';
+import { Events } from '../../../src/events/index.js';
 import { UserRepository } from '../../../src/repository/user.repository.js';
 import { mockUser, mockCreateUserData, mockUpdateUserData, createMockUsers } from '../../fixtures.js';
 import { NotFoundError, ConflictError, AuthenticationError } from '../../../src/utils/exceptions.js';
@@ -284,16 +285,19 @@ describe('UserServiceImpl', () => {
       vi.mocked(mockRepository.findById).mockResolvedValue(mockUser);
       vi.mocked(mockRepository.updateStatus).mockResolvedValue(suspendedUser);
 
-      const result = await service.updateUserStatus(1, UserStatus.SUSPENDED);
+      const result = await service.updateUserStatus(1, UserStatus.SUSPENDED, 9);
 
       expect(mockRepository.updateStatus).toHaveBeenCalledWith(1, UserStatus.SUSPENDED);
       expect(result.status).toBe(UserStatus.SUSPENDED);
+      expect(Events.userStatusChanged).toHaveBeenCalledWith({
+        userId: 1, oldStatus: mockUser.status, newStatus: UserStatus.SUSPENDED, changedBy: 9
+      });
     });
 
     it('should throw NotFoundError if user not found', async () => {
       vi.mocked(mockRepository.findById).mockResolvedValue(null);
 
-      await expect(service.updateUserStatus(999, UserStatus.INACTIVE)).rejects.toThrow(NotFoundError);
+      await expect(service.updateUserStatus(999, UserStatus.INACTIVE, 9)).rejects.toThrow(NotFoundError);
     });
   });
 

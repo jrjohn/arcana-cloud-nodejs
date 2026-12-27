@@ -203,15 +203,15 @@ describe('GRPCServiceCommunicationImpl', () => {
     });
 
     it('should update user status', async () => {
-      const suspendedUser = { ...mockGrpcUser, status: UserStatus.SUSPENDED };
+      const suspendedUser = { ...mockGrpcUser, status: 'USER_STATUS_SUSPENDED' };
       mockClient.UpdateUserStatus.mockImplementation((params: unknown, cb: (err: Error | null, res: unknown) => void) => {
         cb(null, suspendedUser);
       });
 
-      const result = await communication.updateUserStatus(1, UserStatus.SUSPENDED);
+      const result = await communication.updateUserStatus(1, UserStatus.SUSPENDED, 9);
 
       expect(mockClient.UpdateUserStatus).toHaveBeenCalledWith(
-        { user_id: 1, status: UserStatus.SUSPENDED },
+        { user_id: 1, status: 'USER_STATUS_SUSPENDED', changed_by: 9 },
         expect.any(Function)
       );
       expect(result.status).toBe(UserStatus.SUSPENDED);
