@@ -12,7 +12,6 @@ services:
       MYSQL_DATABASE: arcana_test
       MYSQL_USER: arcana_test
       MYSQL_PASSWORD: arcana_test_pass
-    command: --default-authentication-plugin=mysql_native_password
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_test_pass"]
       interval: 5s
@@ -31,7 +30,7 @@ services:
       dockerfile: deploy/docker/Dockerfile.test
     environment:
       - NODE_ENV=testing
-      - DATABASE_URL=mysql://arcana_test:arcana_test_pass@mysql-test:3306/arcana_test
+      - DATABASE_URL=mysql://arcana_test:arcana_test_pass@mysql-test:3306/arcana_test?allowPublicKeyRetrieval=true
       - JWT_SECRET=unit-test-signing-value-0123456789
       - REDIS_URL=redis://redis-test:6379
     depends_on:
@@ -40,7 +39,7 @@ services:
       redis-test:
         condition: service_healthy
     command: >
-      sh -c "npx prisma migrate deploy &&
+      sh -c "npx prisma db push &&
              npx prisma db seed &&
              npm run test:db"
     networks:

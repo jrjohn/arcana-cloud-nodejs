@@ -4,11 +4,7 @@ export default defineConfig({
   test: {
     // Run database tests sequentially to avoid conflicts
     pool: 'forks',
-    poolOptions: {
-      forks: {
-        singleFork: true
-      }
-    },
+    fileParallelism: false,
     // Only include database tests
     include: ['tests/database/**/*.test.ts'],
     // Longer timeout for database operations

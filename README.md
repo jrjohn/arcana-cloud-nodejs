@@ -470,7 +470,7 @@ Jenkins additionally runs Layered HTTP, Layered gRPC and kind-cluster gRPC integ
 ### Running Tests
 
 ```bash
-# Start test database
+# Start the test database and create its tables
 npm run db:test:up
 
 # Run all tests

@@ -27,7 +27,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:push": "prisma db push",
     "prisma:seed": "tsx prisma/seed.ts",
-    "db:test:up": "docker compose -f deploy/docker/docker-compose.db-test.yml up -d mysql-test redis-test",
+    "db:test:up": "docker compose -f deploy/docker/docker-compose.db-test.yml up -d --wait mysql-test redis-test && DATABASE_URL='mysql://arcana_test:arcana_test_pass@localhost:3307/arcana_test?allowPublicKeyRetrieval=true' prisma db push",
     "db:test:down": "docker compose -f deploy/docker/docker-compose.db-test.yml down -v",
     "db:test:reset": "npm run db:test:down && npm run db:test:up",
     "docker:dev": "docker compose up -d",
