@@ -89,6 +89,8 @@ pipeline {
                     docker rm -f "$TEST_CTR" 2>/dev/null || true
                     # Removes the MySQL and Redis of the system tests, also after a failure
                     trap 'docker compose -f docker-compose.test.yml down -v --remove-orphans 2>/dev/null || true' EXIT
+                    # sh skips the EXIT trap when Jenkins stops the step (abort, timeout): make TERM a normal exit
+                    trap 'exit 143' TERM INT HUP
                     RC=0
                     docker compose -f docker-compose.test.yml run --build --name "$TEST_CTR" test || RC=$?
                     mkdir -p coverage
@@ -262,6 +264,7 @@ pipeline {
                     def sqRc = sh(returnStatus: true, script: """
                         SQ="arcana-safe-qube-\$(printf '%s' "\${BRANCH_NAME}-\${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
                         trap 'docker rm -fv "\$SQ" >/dev/null 2>&1 || true' EXIT
+                        trap 'exit 143' TERM INT HUP
                         docker rm -fv "\$SQ" 2>/dev/null || true
                         # Pinned in tools/safe-qube.version; NO :latest fallback (an unpinned image would
                         # change the verdict without a commit here).
@@ -381,7 +384,8 @@ pipeline {
                                 echo "signing $REF"
                                 # cosign image is distroless (no shell) and this DinD agent has no
                                 # workspace bind mounts: ship the key in as a tar via docker cp.
-                                KD=$(mktemp -d); trap 'rm -rf "$KD"' EXIT
+                                KD=$(mktemp -d); C=; trap 'rm -rf "$KD"; [ -z "$C" ] || docker rm -fv "$C" >/dev/null 2>&1 || true' EXIT
+                                trap 'exit 143' TERM INT HUP
                                 mkdir "$KD/k"; cp "$COSIGN_KEY_FILE" "$KD/k/cosign.key"; chmod 755 "$KD/k"; chmod 644 "$KD/k/cosign.key"
                                 cp deployment/cosign.pub "$KD/k/cosign.pub"; chmod 644 "$KD/k/cosign.pub"
                                 cosign() {
