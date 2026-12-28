@@ -44,8 +44,9 @@ Built on **Node.js 22+** and **TypeScript 6.x** with dual-protocol layer communi
 
 Earlier versions of this README published throughput / latency figures, gRPC speed-ups
 ("1.80x", "2.32x"), test counts and a self-assigned "9.5/10" rating with no reproducible
-measurement behind them; they were removed on 2026-12-10. The benchmark harness is still in
-`tests/benchmark/` if you want to measure on your own hardware.
+measurement behind them; they were removed on 2026-12-10. The programs in
+`tests/benchmark/` add fixed, assumed network delays (for example 1 ms for HTTP and 0.5 ms for
+gRPC), so their output is not a measurement of the two protocols.
 
 > **Sister Project**: [Arcana Cloud Python](https://github.com/jrjohn/arcana-cloud-python) - Flask/gRPC implementation
 
@@ -790,9 +791,6 @@ npm run docker:dev
 docker compose down
 echo "GRPC_SHARED_SECRET=$(openssl rand -hex 32)" >> .env
 npm run docker:layered
-
-# Run benchmarks
-npm run docker:benchmark
 
 # Or use docker compose directly
 docker compose --env-file .env -f deploy/docker/docker-compose.layered.yml up -d
