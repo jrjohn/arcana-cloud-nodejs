@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.5.27](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.26...v1.5.27) (2026-12-30)
+
+
+### Bug Fixes
+
+* **ci:** the smoke test no longer misses text that is there ([#385](https://github.com/jrjohn/arcana-cloud-nodejs/issues/385)) ([20be889](https://github.com/jrjohn/arcana-cloud-nodejs/commit/20be889c8fd6683f6eb1342d9f66d33d951ee94e))
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.8.1 ([#378](https://github.com/jrjohn/arcana-cloud-nodejs/issues/378)) ([d0d3696](https://github.com/jrjohn/arcana-cloud-nodejs/commit/d0d369616bc4853cb4db6aadd2fa9dc8039a6e2e))
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.8.3 ([#380](https://github.com/jrjohn/arcana-cloud-nodejs/issues/380)) ([f0ab26c](https://github.com/jrjohn/arcana-cloud-nodejs/commit/f0ab26c2611073f09a177fb0382a528f96a971a0))
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.8.4 ([#383](https://github.com/jrjohn/arcana-cloud-nodejs/issues/383)) ([d00bb0c](https://github.com/jrjohn/arcana-cloud-nodejs/commit/d00bb0cecd15af298caa6c60615c7aa09404f9ad))
+* **deps:** update dependency tsx to v4.23.18 ([#386](https://github.com/jrjohn/arcana-cloud-nodejs/issues/386)) ([7d15954](https://github.com/jrjohn/arcana-cloud-nodejs/commit/7d159545913270463e30ab23537f620effd7ae92))
+* **deps:** update typescript-eslint monorepo to v8.79.0 ([#384](https://github.com/jrjohn/arcana-cloud-nodejs/issues/384)) ([125bfc2](https://github.com/jrjohn/arcana-cloud-nodejs/commit/125bfc257bcc262c51836187f772d7575ad6a410))
+* **events:** run the event system in production as the README describes ([#373](https://github.com/jrjohn/arcana-cloud-nodejs/issues/373)) ([876b7bf](https://github.com/jrjohn/arcana-cloud-nodejs/commit/876b7bf9d0773dd26d97bda1690ebc5a41165634))
+* **grpc:** send the field names of the proto files between the layers ([#376](https://github.com/jrjohn/arcana-cloud-nodejs/issues/376)) ([9b46949](https://github.com/jrjohn/arcana-cloud-nodejs/commit/9b469494b577ee466d1f92efa4dd933cb5d67d23))
+* update mysql2, name the administrator in status events, check dependencies in /health/ready ([#375](https://github.com/jrjohn/arcana-cloud-nodejs/issues/375)) ([73072a3](https://github.com/jrjohn/arcana-cloud-nodejs/commit/73072a3adb4a2771746f9de31cc3c6e60a962960))
+
 ## [1.5.26](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.25...v1.5.26) (2026-12-25)
 
 
