@@ -13,7 +13,7 @@ services:
       MYSQL_USER: arcana_test
       MYSQL_PASSWORD: arcana_test_pass
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_test_pass"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-proot_test_pass"] # TCP: the temporary server of the first start answers on the socket only
       interval: 5s
       timeout: 5s
       retries: 10
