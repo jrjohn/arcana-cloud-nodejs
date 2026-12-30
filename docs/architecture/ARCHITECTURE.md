@@ -57,9 +57,9 @@ Arcana Cloud Node.js implements a **Clean Architecture** with 3 distinct layers 
 
 | Protocol | Overhead | Use Case |
 |----------|----------|----------|
-| Direct | 0ms | Monolithic deployment |
-| gRPC | ~0.3ms | Layered/K8s (recommended) |
-| HTTP | ~1ms | External APIs, legacy systems |
+| Direct | none (in-process) | Monolithic deployment |
+| gRPC | network + binary serialization | Layered/K8s (recommended) |
+| HTTP | network + JSON serialization | External APIs, legacy systems |
 
 ## Key Design Patterns
 

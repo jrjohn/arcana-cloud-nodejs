@@ -17,7 +17,7 @@ export class UserServiceImpl implements IUserService {
   constructor(@inject(TOKENS.UserRepository) private readonly userDao: UserRepository) {}
 
   private excludePassword(user: User): UserPublic {
-    const { passwordHash, ...publicUser } = user;
+    const { passwordHash: _passwordHash, ...publicUser } = user;
     return publicUser as UserPublic;
   }
 

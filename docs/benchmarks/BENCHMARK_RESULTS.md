@@ -1,5 +1,11 @@
 # Benchmark Results
 
+> **These figures are not measurements of HTTP and gRPC.** The program behind them runs real
+> database queries, but the "network" and "serialization" part of every layered and Kubernetes
+> mode is a fixed delay written in the source (for example 0.5 ms per hop for HTTP and 0.3 ms
+> per call for gRPC). The differences between the modes, such as "+80.4%", follow from these
+> assumptions. Do not use them to choose a protocol or a deployment; measure your own setup.
+
 ## Test Environment
 
 - **Database**: MySQL 8.0 (Docker)

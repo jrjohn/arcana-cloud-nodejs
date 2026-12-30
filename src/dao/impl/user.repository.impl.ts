@@ -13,7 +13,7 @@ export class UserRepositoryImpl implements IUserRepository {
   constructor(@inject(TOKENS.PrismaClient) private readonly prisma: PrismaClient) {}
 
   async create(data: CreateUserData & { passwordHash: string }): Promise<User> {
-    const { password, ...userData } = data as CreateUserData & { passwordHash: string; password?: string };
+    const { password: _password, ...userData } = data as CreateUserData & { passwordHash: string; password?: string };
     return this.prisma.user.create({
       data: {
         username: userData.username,

@@ -142,9 +142,9 @@ flowchart LR
     FACTORY -->|layered + http| HTTP
     FACTORY -->|layered + grpc| GRPC
 
-    DIRECT -->|0ms overhead| SVC[Service Layer]
-    HTTP -->|~1ms + JSON serialization| SVC
-    GRPC -->|~0.3ms + binary| SVC
+    DIRECT -->|in-process| SVC[Service Layer]
+    HTTP -->|network + JSON serialization| SVC
+    GRPC -->|network + binary| SVC
 
     style GRPC fill:#4285F4,color:#fff
     style DIRECT fill:#339933,color:#fff
@@ -725,7 +725,7 @@ arcana-cloud-nodejs/
 ├── docs/                         # Documentation
 │   ├── test-reports/             # Test reports (HTML, JSON)
 │   ├── architecture/             # Architecture docs
-│   └── benchmarks/               # Performance reports
+│   └── benchmarks/               # Output of the benchmark programs (assumed delays, not measurements)
 ├── deploy/                       # Deployment configurations
 │   ├── docker/                   # Dockerfiles & compose files
 │   └── k8s/                      # Kubernetes manifests
