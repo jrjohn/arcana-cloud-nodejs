@@ -3,16 +3,15 @@
  * Connects to real MySQL database for testing
  */
 
+import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { PrismaClient } from '@prisma/client';
 import { beforeAll, afterAll, beforeEach } from 'vitest';
 
 // Create a dedicated Prisma client for tests
+const url = process.env.DATABASE_URL
+  || 'mysql://arcana_test:arcana_test_pass@localhost:3307/arcana_test?allowPublicKeyRetrieval=true';
 export const prisma = new PrismaClient({
-  datasources: {
-    db: {
-      url: process.env.DATABASE_URL || 'mysql://arcana_test:arcana_test_pass@localhost:3307/arcana_test'
-    }
-  },
+  adapter: new PrismaMariaDb(url.replace(/^mysql:\/\//, 'mariadb://')),
   log: process.env.DEBUG_PRISMA ? ['query', 'info', 'warn', 'error'] : ['error']
 });
 

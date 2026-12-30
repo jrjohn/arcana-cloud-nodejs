@@ -6,6 +6,9 @@ import jwt from 'jsonwebtoken';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveSigningSecret } from '../../src/utils/signing-secret.js';
 
+// A developer's own .env (README quick start) must not fill in the values that these tests leave out
+vi.mock('dotenv', () => ({ default: { config: vi.fn() } }));
+
 const VALID = 'unit-test-signing-value-0123456789';
 const VALID_64 = '0123456789abcdef'.repeat(4);
 

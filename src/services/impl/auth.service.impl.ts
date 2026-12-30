@@ -33,7 +33,7 @@ export class AuthServiceImpl implements IAuthService {
   ) {}
 
   private excludePassword(user: User): UserPublic {
-    const { passwordHash, ...publicUser } = user;
+    const { passwordHash: _passwordHash, ...publicUser } = user;
     return publicUser as UserPublic; // NOSONAR typescript:S4325
   }
 
