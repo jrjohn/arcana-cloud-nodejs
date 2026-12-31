@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.28](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.27...v1.5.28) (2026-12-30)
+
+
+### Bug Fixes
+
+* make the database tests of the README work, lint without errors ([#387](https://github.com/jrjohn/arcana-cloud-nodejs/issues/387)) ([77fe126](https://github.com/jrjohn/arcana-cloud-nodejs/commit/77fe1269c9e56c6da6f3710bb3837faab33bf3e9))
+
 ## [1.5.27](https://github.com/jrjohn/arcana-cloud-nodejs/compare/v1.5.26...v1.5.27) (2026-12-30)
 
 
