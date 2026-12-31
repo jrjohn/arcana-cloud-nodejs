@@ -30,6 +30,7 @@ import { interLayerAuthInterceptor } from '../../../src/grpc/inter-layer-auth.js
 // this suite supplies a fixed test-only value and restores the env afterwards.
 const SECRET = 'unit-test-grpc-server-secret-0123456789abcdef';
 
+const SECRET = 'unit-test-inter-layer-secret-0123456789abcdef';
 const OPTS = { keepCase: true, longs: String, enums: String, defaults: true, oneofs: true };
 const REPO_PORT = 56000 + Math.floor(Math.random() * 1000);
 const SVC_PORT = REPO_PORT + 1000;
@@ -45,7 +46,9 @@ function call<T>(c: any, method: string, req: object): Promise<T> {
   return new Promise((resolve, reject) => {
     c.waitForReady(Date.now() + 5000, (readyErr?: Error) => {
       if (readyErr) return reject(readyErr);
-      c[method](req, (err: Error | null, res: T) => (err ? reject(err) : resolve(res)));
+      const md = new grpc.Metadata();
+      md.set('x-internal-auth', SECRET);
+      c[method](req, md, (err: Error | null, res: T) => (err ? reject(err) : resolve(res)));
     });
   });
 }
@@ -53,6 +56,8 @@ function call<T>(c: any, method: string, req: object): Promise<T> {
 describe('layered gRPC servers', () => {
   let repoServer: grpc.Server | undefined;
   let svcServer: grpc.Server | undefined;
+  const prevSecret = process.env.GRPC_SHARED_SECRET;
+
   const prevSecret = process.env.GRPC_SHARED_SECRET;
 
   beforeAll(() => {
